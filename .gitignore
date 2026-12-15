@@ -1,0 +1,19 @@
+# Repo-wide ignores. app/fieldops/ and api/ have their own .gitignore files.
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.idea/
+*.iml
+*.swp
+
+# Secrets and local env files
+.env
+.env.*
+!.env.example
+
+# Claude Code local settings (per-machine)
+.claude/settings.local.json
