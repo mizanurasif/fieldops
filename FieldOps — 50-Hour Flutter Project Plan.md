@@ -1,4 +1,6 @@
-# FieldOps — 50-Hour Flutter Project Plan
+# 
+
+FieldOps — 50-Hour Flutter Project Plan
 
 Dec 6, 2026 · @Tahmina
 
@@ -58,19 +60,19 @@ Every item below is free and open source, and each one is a common choice in pro
 ### Backend
 
 
-| Concern               | Choice                                      | Why this one                                                                                   |
-| --------------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Runtime and framework | Node.js LTS + NestJS (TypeScript)           | Modules, dependency injection and guards make role-based access clean; widely used in industry |
-| Database              | PostgreSQL in Docker                        | The default relational database for business apps                                              |
-| ORM and migrations    | Prisma                                      | Type-safe queries, schema file doubles as documentation, easy seeding                          |
-| Auth                  | `@nestjs/jwt`, `passport-jwt`, `argon2`     | Short-lived access token + rotating refresh token; argon2 password hashing                     |
-| Validation            | `class-validator`, `class-transformer`      | Rejects bad input at the API edge                                                              |
-| API docs              | `@nestjs/swagger`                           | Live interactive docs at`/docs`, a strong portfolio signal                                     |
-| File uploads          | Multer (built into Nest) to a Docker volume | Simple and free; swap for any S3-compatible store later                                        |
-| Scheduled jobs        | `@nestjs/schedule`                          | Cron job for deadline reminders                                                                |
-| Push sending          | `firebase-admin`                            | Sends FCM messages to device tokens                                                            |
-| Security              | `@nestjs/throttler`, `helmet`, CORS config  | Rate-limits login, sets safe headers                                                           |
-| Testing               | Jest + Supertest                            | Unit and HTTP end-to-end tests                                                                 |
+| Concern               | Choice                                        | Why this one                                                                                   |
+| --------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Runtime and framework | Node.js LTS + NestJS (TypeScript)             | Modules, dependency injection and guards make role-based access clean; widely used in industry |
+| Database              | PostgreSQL in Docker                          | The default relational database for business apps                                              |
+| ORM and migrations    | Drizzle ORM +`drizzle-kit`, `@nestjs/drizzle` | Type-safe SQL-like queries from a TypeScript schema, no codegen step, plain SQL migrations     |
+| Auth                  | `@nestjs/jwt`, `passport-jwt`, `argon2`       | Short-lived access token + rotating refresh token; argon2 password hashing                     |
+| Validation            | `class-validator`, `class-transformer`        | Rejects bad input at the API edge                                                              |
+| API docs              | `@nestjs/swagger`                             | Live interactive docs at`/docs`, a strong portfolio signal                                     |
+| File uploads          | Multer (built into Nest) to a Docker volume   | Simple and free; swap for any S3-compatible store later                                        |
+| Scheduled jobs        | `@nestjs/schedule`                            | Cron job for deadline reminders                                                                |
+| Push sending          | `firebase-admin`                              | Sends FCM messages to device tokens                                                            |
+| Security              | `@nestjs/throttler`, `helmet`, CORS config    | Rate-limits login, sets safe headers                                                           |
+| Testing               | Jest + Supertest                              | Unit and HTTP end-to-end tests                                                                 |
 
 ### Tooling and hosting ( After Development)
 
@@ -111,8 +113,10 @@ fieldops/
 │           └── profile/
 ├── api/                         # NestJS
 │   ├── src/                     # auth, users, tasks, issues, uploads,
-│   │                            # notifications, dashboard, prisma modules
-│   └── prisma/                  # schema.prisma, migrations, seed.ts
+│   │                            # notifications, dashboard modules
+│   │   └── db/                  # schema.ts (Drizzle tables), database.ts, seed.ts
+│   ├── drizzle/                 # SQL migrations from drizzle-kit
+│   └── drizzle.config.ts
 ├── docker-compose.yml
 └── .github/workflows/ci.yml
 ```
@@ -138,7 +142,7 @@ fieldops/
 
 Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are UUIDs, all timestamps are UTC ISO 8601, and every list endpoint shares one pagination format.
 
-### Tables (Prisma models)
+### Tables (Drizzle schema)
 
 
 | Model          | Key columns                                                                                                                                | Notes                                                      |
@@ -164,32 +168,32 @@ Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are U
 ### Endpoints
 
 
-| Method | Path                   | Who      | Purpose                                                                          |
-| ------ | -------------------------------- | -------- | -------------------------------------------------------------------------------- |
-| POST   | `/auth/register`                 | Public   | Create an employee account                                                       |
-| POST   | `/auth/login`                    | Public   | Returns access token, refresh token, user                                        |
-| POST   | `/auth/refresh`                  | Public   | Rotates the refresh token, returns a new pair                                    |
-| POST   | `/auth/logout`                   | Any      | Revokes the refresh token                                                        |
-| GET    | `/auth/me`                       | Any      | Current user and role                                                            |
-| GET    | `/users`                         | Manager  | Employees with search and pagination, including last location                    |
-| GET    | `/users/:id`                     | Manager  | Employee profile with task counts                                                |
-| POST   | `/users/me/device-token`         | Any      | Registers the FCM token                                                          |
-| GET    | `/tasks`                         | Any      | Managers see all tasks; employees see only their own (filtered on the server)    |
-| GET    | `/tasks/:id`                     | Any      | Task detail with attachments                                                     |
-| POST   | `/tasks`                         | Manager  | Create and assign; sends`TASK_ASSIGNED` push                                     |
-| PATCH  | `/tasks/:id`                     | Manager  | Edit, reassign, change priority or deadline                                      |
-| DELETE | `/tasks/:id`                     | Manager  | Sets status to`CANCELLED` (soft delete)                                          |
-| PATCH  | `/tasks/:id/status`              | Assignee | Body: status, note, lat, lng; logs activity, notifies the manager                |
-| GET    | `/tasks/:id/activity`            | Any      | Status history timeline                                                          |
-| GET    | `/issues`                        | Any      | Managers see all; employees see their own                                        |
-| POST   | `/issues`                        | Any      | Report a problem; sends`ISSUE_REPORTED` to managers                              |
-| PATCH  | `/issues/:id/status`             | Manager  | Acknowledge or resolve; notifies the reporter                                    |
-| POST   | `/uploads`                       | Any      | Multipart file with taskId or issueId; returns an attachment                     |
-| GET    | `/notifications`                 | Any      | Paginated inbox with unread count                                                |
-| PATCH  | `/notifications/:id/read`        | Any      | Mark one as read                                                                 |
-| PATCH  | `/notifications/read-all`        | Any      | Mark all as read                                                                 |
-| GET    | `/dashboard/manager`             | Manager  | Counts by status and priority, overdue count, 7-day completions, recent activity |
-| GET    | `/dashboard/employee`            | Employee | My counts, due today, next 3 deadlines, recent activity                          |
+| Method | Path                      | Who      | Purpose                                                                          |
+| ------ | ------------------------- | -------- | -------------------------------------------------------------------------------- |
+| POST   | `/auth/register`          | Public   | Create an employee account                                                       |
+| POST   | `/auth/login`             | Public   | Returns access token, refresh token, user                                        |
+| POST   | `/auth/refresh`           | Public   | Rotates the refresh token, returns a new pair                                    |
+| POST   | `/auth/logout`            | Any      | Revokes the refresh token                                                        |
+| GET    | `/auth/me`                | Any      | Current user and role                                                            |
+| GET    | `/users`                  | Manager  | Employees with search and pagination, including last location                    |
+| GET    | `/users/:id`              | Manager  | Employee profile with task counts                                                |
+| POST   | `/users/me/device-token`  | Any      | Registers the FCM token                                                          |
+| GET    | `/tasks`                  | Any      | Managers see all tasks; employees see only their own (filtered on the server)    |
+| GET    | `/tasks/:id`              | Any      | Task detail with attachments                                                     |
+| POST   | `/tasks`                  | Manager  | Create and assign; sends`TASK_ASSIGNED` push                                     |
+| PATCH  | `/tasks/:id`              | Manager  | Edit, reassign, change priority or deadline                                      |
+| DELETE | `/tasks/:id`              | Manager  | Sets status to`CANCELLED` (soft delete)                                          |
+| PATCH  | `/tasks/:id/status`       | Assignee | Body: status, note, lat, lng; logs activity, notifies the manager                |
+| GET    | `/tasks/:id/activity`     | Any      | Status history timeline                                                          |
+| GET    | `/issues`                 | Any      | Managers see all; employees see their own                                        |
+| POST   | `/issues`                 | Any      | Report a problem; sends`ISSUE_REPORTED` to managers                              |
+| PATCH  | `/issues/:id/status`      | Manager  | Acknowledge or resolve; notifies the reporter                                    |
+| POST   | `/uploads`                | Any      | Multipart file with taskId or issueId; returns an attachment                     |
+| GET    | `/notifications`          | Any      | Paginated inbox with unread count                                                |
+| PATCH  | `/notifications/:id/read` | Any      | Mark one as read                                                                 |
+| PATCH  | `/notifications/read-all` | Any      | Mark all as read                                                                 |
+| GET    | `/dashboard/manager`      | Manager  | Counts by status and priority, overdue count, 7-day completions, recent activity |
+| GET    | `/dashboard/employee`     | Employee | My counts, due today, next 3 deadlines, recent activity                          |
 
 ### Shared conventions
 
@@ -197,6 +201,27 @@ Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are U
 - **Filters and search:** `?status=PENDING,IN_PROGRESS&priority=HIGH&assigneeId=...&dueBefore=...&search=pump&sort=dueAt:asc`. Search is a case-insensitive match on title and description.
 - **Errors:** `{ "statusCode": 400, "message": "...", "error": "Bad Request" }`, NestJS's default shape, mapped to `AppException` in the app.
 - **Uploads:** JPEG or PNG up to 5 MB and PDF up to 10 MB; the app resizes photos to 1600 px wide before upload.
+- **List items:** full records without server-only fields (such as `passwordHash`, `reminded24hAt`, `reminded1hAt`), with related users nested as `{ id, name }`. The app computes derived flags such as "Overdue" (`dueAt < now` and status `PENDING` or `IN_PROGRESS`). One item of `GET /tasks`:
+
+```json
+{
+  "id": "uuid",
+  "title": "Fix water pump",
+  "description": "The main pump at the north station…",
+  "status": "IN_PROGRESS",
+  "priority": "URGENT",
+  "dueAt": "2026-12-16T09:00:00.000Z",
+  "locationName": "Mirpur 10",
+  "lat": 23.8069,
+  "lng": 90.3687,
+  "assigneeId": "uuid",
+  "assignee": { "id": "uuid", "name": "Rahim Uddin" },
+  "createdById": "uuid",
+  "completedAt": null,
+  "createdAt": "2026-12-15T08:00:00.000Z",
+  "updatedAt": "2026-12-16T04:02:00.000Z"
+}
+```
 
 ## Feature specs
 
@@ -305,7 +330,7 @@ If a phase runs over by more than 30 minutes, cut from its last checklist item r
 
 ### Phase 1 — Backend API (9 h)
 
-- [ ]  Docker Compose with Postgres; NestJS project; Prisma schema with all 8 models; first migration
+- [ ]  Docker Compose with Postgres; NestJS project; Drizzle schema with all 8 tables; first migration
 - [ ]  Auth module: register, login, refresh rotation, logout, `/auth/me`, guards and `@Roles`
 - [ ]  Tasks module with pagination, filters, search, status endpoint and activity log
 - [ ]  Issues, uploads, notifications and dashboard modules
@@ -394,13 +419,13 @@ If a phase runs over by more than 30 minutes, cut from its last checklist item r
 Use Claude Code as a pair programmer that explains, not an autopilot: let it generate the backend and boilerplate, and write the Flutter screens yourself first. If Claude Code writes every widget, you finish in 50 hours but learn little Flutter.
 
 
-| Work                                             | Who writes it                                                               | Why                                                        |
-| ------------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| Backend modules, Prisma schema, seed, Docker, CI | Claude Code generates; you review                                           | Not your learning target, and it is the biggest time saver |
-| Freezed models, repositories, Dio setup          | Claude Code generates; you read every line and ask about anything unclear   | Repetitive patterns you learn best by reading              |
-| Screens, widgets, Riverpod controllers           | You write first; Claude Code reviews and fixes                              | This is where Flutter skill comes from                     |
-| Tests                                            | You write the first test of each kind; Claude Code writes the rest          | You learn the pattern once, then save time                 |
-| Bugs                                             | You read the error for 10 minutes first, then ask with the full stack trace | Builds debugging skill without getting stuck for hours     |
+| Work                                              | Who writes it                                                               | Why                                                        |
+| ------------------------------------------------- | --------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Backend modules, Drizzle schema, seed, Docker, CI | Claude Code generates; you review                                           | Not your learning target, and it is the biggest time saver |
+| Freezed models, repositories, Dio setup           | Claude Code generates; you read every line and ask about anything unclear   | Repetitive patterns you learn best by reading              |
+| Screens, widgets, Riverpod controllers            | You write first; Claude Code reviews and fixes                              | This is where Flutter skill comes from                     |
+| Tests                                             | You write the first test of each kind; Claude Code writes the rest          | You learn the pattern once, then save time                 |
+| Bugs                                              | You read the error for 10 minutes first, then ask with the full stack trace | Builds debugging skill without getting stuck for hours     |
 
 ### Starter `CLAUDE.md`
 
@@ -412,7 +437,7 @@ Flutter app in app/, NestJS API in api/. The project plan is in docs/PLAN.md.
 
 ## Stack
 - Flutter: Riverpod 3 with riverpod_generator, go_router, dio, freezed, json_serializable
-- API: NestJS, Prisma, PostgreSQL, JWT access + refresh tokens
+- API: NestJS, Drizzle ORM, PostgreSQL, JWT access + refresh tokens
 
 ## Rules
 - Feature-first: lib/features/<feature>/{data,domain,presentation}

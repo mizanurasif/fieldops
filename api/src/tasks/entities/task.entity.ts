@@ -53,3 +53,12 @@ export class Task {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/**
+ * One item of GET /tasks (inside `Paginated<TaskListItem>`): the full task
+ * without the server-only reminder fields, plus the assignee's name for the
+ * task card. The app works out "Overdue" itself from dueAt and status.
+ */
+export type TaskListItem = Omit<Task, 'reminded24hAt' | 'reminded1hAt'> & {
+  assignee: { id: string; name: string };
+};

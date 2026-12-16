@@ -20,7 +20,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 1),
     title: 'Light pole is leaning',
-    description: 'Pole #14 moves in the wind. The base bolts look rusted through.',
+    description:
+      'Pole #14 moves in the wind. The base bolts look rusted through.',
     category: IssueCategory.SAFETY,
     severity: IssueSeverity.HIGH,
     status: IssueStatus.OPEN,
@@ -38,7 +39,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 2),
     title: 'Generator fuel gauge broken',
-    description: 'The gauge is stuck at empty, so I measured the level with a dipstick.',
+    description:
+      'The gauge is stuck at empty, so I measured the level with a dipstick.',
     category: IssueCategory.EQUIPMENT,
     severity: IssueSeverity.MEDIUM,
     status: IssueStatus.ACKNOWLEDGED,
@@ -56,7 +58,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 3),
     title: 'Basement door locked',
-    description: 'No one at reception has the basement key. I cannot reach valve B2.',
+    description:
+      'No one at reception has the basement key. I cannot reach valve B2.',
     category: IssueCategory.ACCESS,
     severity: IssueSeverity.HIGH,
     status: IssueStatus.ACKNOWLEDGED,
@@ -74,7 +77,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 4),
     title: 'Worn pump gasket',
-    description: 'One gasket on the main pump was cracked. Replaced it from van stock.',
+    description:
+      'One gasket on the main pump was cracked. Replaced it from van stock.',
     category: IssueCategory.EQUIPMENT,
     severity: IssueSeverity.LOW,
     status: IssueStatus.RESOLVED,
@@ -92,7 +96,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 5),
     title: 'Customer not at home',
-    description: 'Rang twice and called the customer. No answer, so I left a card.',
+    description:
+      'Rang twice and called the customer. No answer, so I left a card.',
     category: IssueCategory.CUSTOMER,
     severity: IssueSeverity.LOW,
     status: IssueStatus.RESOLVED,
@@ -110,7 +115,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 6),
     title: 'Fallen branch on footpath',
-    description: 'A large branch is blocking the footpath next to the depot entrance.',
+    description:
+      'A large branch is blocking the footpath next to the depot entrance.',
     category: IssueCategory.SAFETY,
     severity: IssueSeverity.MEDIUM,
     status: IssueStatus.OPEN,
@@ -129,7 +135,8 @@ export const demoIssues: Issue[] = [
   {
     id: demoId('d', 7),
     title: 'Graffiti on site fence',
-    description: 'Fresh graffiti on the fence by gate 2. No damage to the lock.',
+    description:
+      'Fresh graffiti on the fence by gate 2. No damage to the lock.',
     category: IssueCategory.OTHER,
     severity: IssueSeverity.LOW,
     status: IssueStatus.OPEN,

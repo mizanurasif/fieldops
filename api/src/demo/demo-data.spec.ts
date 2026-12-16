@@ -17,9 +17,12 @@ function historyOf(taskId: string) {
 
 describe('demo data', () => {
   it('has unique ids', () => {
-    const ids = [...demoUsers, ...demoTasks, ...demoTaskActivities, ...demoIssues].map(
-      (x) => x.id,
-    );
+    const ids = [
+      ...demoUsers,
+      ...demoTasks,
+      ...demoTaskActivities,
+      ...demoIssues,
+    ].map((x) => x.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
 
@@ -79,7 +82,9 @@ describe('demo issues', () => {
       if (issue.taskId !== null) {
         const task = tasksById.get(issue.taskId);
         expect(task?.assigneeId).toBe(issue.reportedById);
-        expect(issue.createdAt.getTime()).toBeGreaterThan(task!.createdAt.getTime());
+        expect(issue.createdAt.getTime()).toBeGreaterThan(
+          task!.createdAt.getTime(),
+        );
       }
 
       // resolvedById and resolvedAt are set only for RESOLVED issues, by a manager.
@@ -91,7 +96,9 @@ describe('demo issues', () => {
         expect(issue.resolvedAt).toBeNull();
       }
 
-      expect(issue.updatedAt.getTime()).toBeGreaterThanOrEqual(issue.createdAt.getTime());
+      expect(issue.updatedAt.getTime()).toBeGreaterThanOrEqual(
+        issue.createdAt.getTime(),
+      );
     },
   );
 });

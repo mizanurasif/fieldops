@@ -1,3 +1,5 @@
+// Loads api/.env into process.env. Must stay the first import.
+import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule, ObserveInstrument } from './app.module.js';
 

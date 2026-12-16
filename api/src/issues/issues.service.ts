@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { CreateIssueDto } from './dto/create-issue.dto.js';
 import { UpdateIssueDto } from './dto/update-issue.dto.js';
-import { demoIssues } from '../demo/demo-issues.js';
 
 @Injectable()
 export class IssuesService {
@@ -10,18 +9,18 @@ export class IssuesService {
   }
 
   findAll() {
-    return demoIssues ;
+    return `This action returns all issues`;
   }
 
-  findOne(id: number) {
+  findOne(id: string) {
     return `This action returns a #${id} issue`;
   }
 
-  update(id: number, updateIssueDto: UpdateIssueDto) {
+  update(id: string, updateIssueDto: UpdateIssueDto) {
     return `This action updates a #${id} issue`;
   }
 
-  remove(id: number) {
+  remove(id: string) {
     return `This action removes a #${id} issue`;
   }
 }

@@ -1,9 +1,13 @@
 import { Module } from '@nestjs/common';
+import { APP_PIPE } from '@nestjs/core';
 import { createObserveModule } from '@nestjs/observe';
+import { createValidationPipe } from './common/validation-pipe.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { IssuesModule } from './issues/issues.module.js';
+import { DrizzleModule } from '@nestjs/drizzle';
+import { drizzleOptions } from './db/database.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
@@ -17,10 +21,17 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
       serviceId: 'fieldops',
     }),
+    // The database, injectable everywhere with @InjectDrizzle().
+    DrizzleModule.forRootAsync({ useFactory: drizzleOptions }),
     TasksModule,
     IssuesModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Validates every request body. Registered here (not in main.ts) so
+    // e2e tests, which skip main.ts, validate too.
+    { provide: APP_PIPE, useFactory: createValidationPipe },
+  ],
 })
 export class AppModule {}

@@ -1,5 +1,9 @@
 import type { TaskActivity } from '../tasks/entities/task-activity.entity.js';
-import { Priority, type Task, TaskStatus } from '../tasks/entities/task.entity.js';
+import {
+  Priority,
+  type Task,
+  TaskStatus,
+} from '../tasks/entities/task.entity.js';
 import { demoId, hoursFromNow } from './demo-helpers.js';
 import { DEMO_EMPLOYEE_IDS as E, DEMO_MANAGER_ID } from './demo-users.js';
 
@@ -12,7 +16,8 @@ export const demoTasks: Task[] = [
   {
     id: demoId('b', 1),
     title: 'Inspect water pump',
-    description: 'Monthly inspection of the main pump. Check pressure and noise.',
+    description:
+      'Monthly inspection of the main pump. Check pressure and noise.',
     status: TaskStatus.COMPLETED,
     priority: Priority.HIGH,
     dueAt: hoursFromNow(-48),
@@ -48,7 +53,8 @@ export const demoTasks: Task[] = [
   {
     id: demoId('b', 3),
     title: 'Repair street light',
-    description: 'Light pole #14 flickers at night. Replace the driver if needed.',
+    description:
+      'Light pole #14 flickers at night. Replace the driver if needed.',
     status: TaskStatus.IN_PROGRESS,
     priority: Priority.URGENT,
     dueAt: hoursFromNow(3),
