@@ -60,3 +60,12 @@ export class Issue {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/**
+ * One item of GET /issues (inside `Paginated<IssueListItem>`): the issue
+ * without createdAt and updatedAt, plus the names of its reporter and resolver. `resolvedBy` is null until the issue is resolved.
+ */
+export type IssueListItem = Omit<Issue, 'createdAt' | 'updatedAt'> & {
+  reportedBy: { id: string; name: string };
+  resolvedBy: { id: string; name: string } | null;
+};

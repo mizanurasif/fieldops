@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { getDrizzleToken } from '@nestjs/drizzle';
 import { IssuesController } from './issues.controller.js';
 import { IssuesService } from './issues.service.js';
 
@@ -8,7 +9,8 @@ describe('IssuesController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [IssuesController],
-      providers: [IssuesService],
+      // An empty stand-in for the database, so the test needs no Postgres.
+      providers: [IssuesService, { provide: getDrizzleToken(), useValue: {} }],
     }).compile();
 
     controller = module.get<IssuesController>(IssuesController);
