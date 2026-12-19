@@ -65,7 +65,7 @@ Every item below is free and open source, and each one is a common choice in pro
 | Runtime and framework | Node.js LTS + NestJS (TypeScript)             | Modules, dependency injection and guards make role-based access clean; widely used in industry |
 | Database              | PostgreSQL in Docker                          | The default relational database for business apps                                              |
 | ORM and migrations    | Drizzle ORM +`drizzle-kit`, `@nestjs/drizzle` | Type-safe SQL-like queries from a TypeScript schema, no codegen step, plain SQL migrations     |
-| Auth                  | `@nestjs/jwt`, `passport-jwt`, `argon2`       | Short-lived access token + rotating refresh token; argon2 password hashing                     |
+| Auth                  | `@nestjs/jwt`, `bcrypt`                       | Short-lived access token + rotating refresh token; bcrypt password hashing                     |
 | Validation            | `class-validator`, `class-transformer`        | Rejects bad input at the API edge                                                              |
 | API docs              | `@nestjs/swagger`                             | Live interactive docs at`/docs`, a strong portfolio signal                                     |
 | File uploads          | Multer (built into Nest) to a Docker volume   | Simple and free; swap for any S3-compatible store later                                        |
@@ -170,7 +170,7 @@ Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are U
 
 | Method | Path                      | Who      | Purpose                                                                          |
 | ------ | ------------------------- | -------- | -------------------------------------------------------------------------------- |
-| POST   | `/auth/register`          | Public   | Create an employee account                                                       |
+| POST   | `/auth/register`          | Public   | Create an employee account                                                       |
 | POST   | `/auth/login`             | Public   | Returns access token, refresh token, user                                        |
 | POST   | `/auth/refresh`           | Public   | Rotates the refresh token, returns a new pair                                    |
 | POST   | `/auth/logout`            | Any      | Revokes the refresh token                                                        |
@@ -194,6 +194,8 @@ Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are U
 | PATCH  | `/notifications/read-all` | Any      | Mark all as read                                                                 |
 | GET    | `/dashboard/manager`      | Manager  | Counts by status and priority, overdue count, 7-day completions, recent activity |
 | GET    | `/dashboard/employee`     | Employee | My counts, due today, next 3 deadlines, recent activity                          |
+|        |                           |          |                                                                                  |
+|        |                           |          |                                                                                  |
 
 ### Shared conventions
 

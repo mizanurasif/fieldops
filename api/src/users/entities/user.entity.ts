@@ -1,3 +1,5 @@
+import type { TaskStatus } from '../../tasks/entities/task.entity.js';
+
 export enum Role {
   MANAGER = 'MANAGER',
   EMPLOYEE = 'EMPLOYEE',
@@ -26,3 +28,20 @@ export class User {
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** A user as the API returns it. Never contains passwordHash. */
+export type PublicUser = Omit<User, 'passwordHash' | 'createdAt' | 'updatedAt'>;
+
+/**
+ * One item of GET /users (inside `Paginated<UserListItem>`): an employee for
+ * the manager's team list and map.
+ */
+export type UserListItem = PublicUser & {
+  /** How many of their tasks are PENDING or IN_PROGRESS. */
+  activeTaskCount: number;
+};
+
+/** What GET /users/:id answers with: the list item plus a task count per status. */
+export type UserProfile = UserListItem & {
+  taskCounts: Record<TaskStatus, number>;
+};

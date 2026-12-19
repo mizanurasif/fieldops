@@ -4,8 +4,11 @@ import { createObserveModule } from '@nestjs/observe';
 import { createValidationPipe } from './common/validation-pipe.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { AuthModule } from './auth/auth.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
 import { IssuesModule } from './issues/issues.module.js';
+import { UsersModule } from './users/users.module.js';
+import { DashboardModule } from './dashboard/dashboard.module.js';
 import { DrizzleModule } from '@nestjs/drizzle';
 import { drizzleOptions } from './db/database.js';
 
@@ -23,8 +26,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     }),
     // The database, injectable everywhere with @InjectDrizzle().
     DrizzleModule.forRootAsync({ useFactory: drizzleOptions }),
+    // Login, and the guards that protect every route not marked @Public().
+    AuthModule,
     TasksModule,
     IssuesModule,
+    UsersModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [

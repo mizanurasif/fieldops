@@ -27,7 +27,6 @@ const valid = {
   title: 'Fix water pump',
   dueAt: '2026-12-20T09:00:00Z',
   assigneeId: 'a0000000-0000-4000-8000-000000000002',
-  createdById: 'a0000000-0000-4000-8000-000000000001',
 };
 
 describe('CreateTaskDto', () => {
@@ -98,16 +97,18 @@ describe('CreateTaskDto', () => {
         expect.stringContaining('title'),
         expect.stringContaining('dueAt'),
         expect.stringContaining('assigneeId'),
-        expect.stringContaining('createdById'),
       ]),
     );
   });
 
-  it('rejects fields the server sets itself', async () => {
-    expect(await errorsFor({ ...valid, status: 'COMPLETED' })).toContain(
-      'property status should not exist',
-    );
-  });
+  it.each(['status', 'createdById'])(
+    'rejects %s, which the server sets itself',
+    async (field) => {
+      expect(await errorsFor({ ...valid, [field]: 'x' })).toContain(
+        `property ${field} should not exist`,
+      );
+    },
+  );
 });
 
 describe('UpdateTaskDto', () => {
@@ -125,7 +126,7 @@ describe('UpdateTaskDto', () => {
 
   it('does not let the creator be changed', async () => {
     expect(
-      await errorsFor({ createdById: valid.createdById }, UpdateTaskDto),
+      await errorsFor({ createdById: valid.assigneeId }, UpdateTaskDto),
     ).toContain('property createdById should not exist');
   });
 });

@@ -3,7 +3,6 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectDrizzle } from '@nestjs/drizzle';
 import { and, asc, count, desc, eq, ilike, inArray, or } from 'drizzle-orm';
@@ -84,33 +83,41 @@ export class IssuesService {
   constructor(@InjectDrizzle() private readonly db: Database) {}
 
   /** POST /issues. Answers with the new issue in the same shape as GET /issues/:id. */
-  async create(createIssueDto: CreateIssueDto): Promise<IssueListItem> {
-    // Check the ids first: an unknown one would otherwise be a foreign-key error (500).
-    await this.checkReporter(createIssueDto.reportedById);
+  async create(
+    createIssueDto: CreateIssueDto,
+    user: AuthUser,
+  ): Promise<IssueListItem> {
+    // Check the task first: an unknown id would otherwise be a foreign-key error (500).
     if (createIssueDto.taskId) {
-      await this.checkTask(createIssueDto.taskId, createIssueDto.reportedById);
+      await this.checkTask(createIssueDto.taskId, user.id);
     }
 
     const [created] = await this.db
       .insert(issues)
-      .values(createIssueDto)
+      // Only the field values are wanted here, so dropping the DTO's class is fine.
+      // oxlint-disable-next-line typescript/no-misused-spread
+      .values({ ...createIssueDto, reportedById: user.id })
       .returning({ id: issues.id });
 
     // Read it back so the answer has reportedBy { id, name }.
-    return this.findOne(created.id);
+    return this.findOne(created.id, user);
   }
 
   /**
-   * GET /issues with filters, search, sort and pagination.
-   * TODO(auth): when an employee calls this, force `reportedById` to their own id.
+   * GET /issues with filters, search, sort and pagination. Managers see every
+   * issue; employees see only their own, whatever `reportedById` they send.
    */
-  async findAll(query: IssueListQuery): Promise<Paginated<IssueListItem>> {
+  async findAll(
+    query: IssueListQuery,
+    user: AuthUser,
+  ): Promise<Paginated<IssueListItem>> {
     // Check the query string first, so bad input is a 400 and not a 500.
     const page = parsePage(query.page, query.limit);
     const status = parseEnumList('status', query.status, IssueStatus);
     const category = parseEnumList('category', query.category, IssueCategory);
     const severity = parseEnumList('severity', query.severity, IssueSeverity);
-    const reportedById = parseUuid('reportedById', query.reportedById);
+    const reporterFilter = parseUuid('reportedById', query.reportedById);
+    const reportedById = user.role === Role.MANAGER ? reporterFilter : user.id;
     const sort = parseSort(query.sort, SORT_FIELDS, {
       field: 'createdAt',
       direction: 'desc',
@@ -150,11 +157,8 @@ export class IssuesService {
     return paginated(data, total, page);
   }
 
-  /**
-   * GET /issues/:id.
-   * TODO(auth): an employee may only open an issue they reported.
-   */
-  async findOne(id: string): Promise<IssueListItem> {
+  /** GET /issues/:id. An employee may only open an issue they reported. */
+  async findOne(id: string, user: AuthUser): Promise<IssueListItem> {
     const [issue] = await this.db
       .select(issuesColumns)
       .from(issues)
@@ -165,18 +169,21 @@ export class IssuesService {
       .limit(1);
 
     if (!issue) throw new NotFoundException(`Issue ${id} not found`);
+    if (user.role !== Role.MANAGER && issue.reportedById !== user.id) {
+      throw new ForbiddenException('You did not report this issue');
+    }
     return issue;
   }
 
   /**
-   * PATCH /issues/:id. Only the fields in the body change. Changing the status
-   * needs a logged-in manager, who is saved as the resolver.
-   * TODO(auth): an employee may only edit an issue they reported.
+   * PATCH /issues/:id. Only the fields in the body change. An employee may only
+   * edit an issue they reported. Only a manager may change the status, and the
+   * one who resolves the issue is saved as the resolver.
    */
   async update(
     id: string,
     updateIssueDto: UpdateIssueDto,
-    user?: AuthUser,
+    user: AuthUser,
   ): Promise<IssueListItem> {
     // Every field is optional, so `{}` passes validation; Drizzle would throw
     // "No values to set" (a 500), so answer 400 instead.
@@ -184,9 +191,11 @@ export class IssuesService {
       throw new BadRequestException('Send at least one field to change');
     }
     const { status, lat, lng, ...fields } = updateIssueDto;
-    const manager = status && this.requireManager(user);
+    if (status && user.role !== Role.MANAGER) {
+      throw new ForbiddenException('Only a manager can change the status');
+    }
 
-    const issue = await this.findOne(id);
+    const issue = await this.findOne(id, user);
     if (fields.taskId) await this.checkTask(fields.taskId, issue.reportedById);
 
     // Coordinates are a pair: clearing one clears both.
@@ -198,10 +207,10 @@ export class IssuesService {
     // Skipped when the status stays the same, so resolving twice keeps the
     // first resolver. Going back to ACKNOWLEDGED clears the resolver.
     const statusChange =
-      manager && status !== issue.status
+      status && status !== issue.status
         ? {
             status,
-            resolvedById: status === IssueStatus.RESOLVED ? manager.id : null,
+            resolvedById: status === IssueStatus.RESOLVED ? user.id : null,
             resolvedAt: status === IssueStatus.RESOLVED ? new Date() : null,
           }
         : {};
@@ -213,42 +222,17 @@ export class IssuesService {
     }
 
     await this.db.update(issues).set(changes).where(eq(issues.id, id));
-    return this.findOne(id);
+    return this.findOne(id, user);
   }
 
   /**
    * DELETE /issues/:id. Deletes the row for good (issues have no CANCELLED
-   * status) and answers with the issue as it was.
-   * TODO(auth): decide who may delete; the plan has no such endpoint.
+   * status) and answers with the issue as it was. Manager only.
    */
-  async remove(id: string): Promise<IssueListItem> {
-    const issue = await this.findOne(id);
+  async remove(id: string, user: AuthUser): Promise<IssueListItem> {
+    const issue = await this.findOne(id, user);
     await this.db.delete(issues).where(eq(issues.id, id));
     return issue;
-  }
-
-  /** 401 when nobody is logged in, 403 when it isn't a manager. */
-  private requireManager(user: AuthUser | undefined): AuthUser {
-    if (!user) throw new UnauthorizedException();
-    if (user.role !== Role.MANAGER) {
-      throw new ForbiddenException('Only a manager can change the status');
-    }
-    return user;
-  }  
-
-  /** 400 unless `id` belongs to an active user. Any role may report an issue. */
-  private async checkReporter(id: string): Promise<void> {
-    const [user] = await this.db
-      .select({ isActive: users.isActive })
-      .from(users)
-      .where(eq(users.id, id))
-      .limit(1);
-
-    if (!user?.isActive) {
-      throw new BadRequestException(
-        'reportedById must be the id of an active user',
-      );
-    }
   }
 
   /** 400 unless the task exists and is assigned to the reporter. */

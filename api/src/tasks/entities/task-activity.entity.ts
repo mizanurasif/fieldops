@@ -24,3 +24,9 @@ export class TaskActivity {
 
   createdAt: Date;
 }
+
+/** One line of a "recent activity" list: who changed which task. */
+export type TaskActivityItem = TaskActivity & {
+  user: { id: string; name: string };
+  task: { id: string; title: string };
+};

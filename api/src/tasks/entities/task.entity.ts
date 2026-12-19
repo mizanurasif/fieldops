@@ -5,6 +5,9 @@ export enum TaskStatus {
   CANCELLED = 'CANCELLED',
 }
 
+/** The tasks still to do. A task is overdue when it is active and past its dueAt. */
+export const ACTIVE_STATUSES = [TaskStatus.PENDING, TaskStatus.IN_PROGRESS];
+
 export enum Priority {
   LOW = 'LOW',
   MEDIUM = 'MEDIUM',

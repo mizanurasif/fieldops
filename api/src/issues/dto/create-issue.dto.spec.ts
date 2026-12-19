@@ -27,7 +27,6 @@ const valid = {
   description: 'The site gate lock is jammed shut.',
   category: IssueCategory.ACCESS,
   severity: IssueSeverity.MEDIUM,
-  reportedById: 'a0000000-0000-4000-8000-000000000002',
 };
 
 describe('CreateIssueDto', () => {
@@ -88,18 +87,21 @@ describe('CreateIssueDto', () => {
   it('rejects missing required fields', async () => {
     expect(await errorsFor({})).toEqual(
       expect.arrayContaining(
-        ['title', 'description', 'category', 'severity', 'reportedById'].map(
-          (field) => expect.stringContaining(field),
+        ['title', 'description', 'category', 'severity'].map((field) =>
+          expect.stringContaining(field),
         ),
       ),
     );
   });
 
-  it('rejects fields the server sets itself', async () => {
-    expect(await errorsFor({ ...valid, status: 'RESOLVED' })).toContain(
-      'property status should not exist',
-    );
-  });
+  it.each(['status', 'reportedById'])(
+    'rejects %s, which the server sets itself',
+    async (field) => {
+      expect(await errorsFor({ ...valid, [field]: 'x' })).toContain(
+        `property ${field} should not exist`,
+      );
+    },
+  );
 });
 
 describe('UpdateIssueDto', () => {
@@ -153,7 +155,7 @@ describe('UpdateIssueDto', () => {
     ],
     [
       'changing the reporter',
-      { reportedById: valid.reportedById },
+      { reportedById: 'a0000000-0000-4000-8000-000000000002' },
       'property reportedById should not exist',
     ],
     [

@@ -6,7 +6,7 @@
  * database.ts and drizzle.config.ts) stores them as snake_case in Postgres,
  * e.g. `passwordHash` → `password_hash`.
  *
- * Still to add: refresh_tokens, device_tokens, attachments, notifications.
+ * Still to add: device_tokens, attachments, notifications.
  */
 import {
   boolean,
@@ -66,6 +66,24 @@ export const users = pgTable('users', {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+/** One row per refresh token: a login creates one, and so does every refresh. */
+export const refreshTokens = pgTable(
+  'refresh_tokens',
+  {
+    id: id(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** SHA-256 of the token. The token itself is never stored. */
+    tokenHash: text().notNull().unique(),
+    expiresAt: utc().notNull(),
+    /** Set when the token is used (each works once) or the user logs out. */
+    revokedAt: utc(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
 
 export const tasks = pgTable(
   'tasks',

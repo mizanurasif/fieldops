@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { getDrizzleToken } from '@nestjs/drizzle';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '../users/entities/user.entity.js';
@@ -90,14 +94,21 @@ const MANAGER_ID = '33333333-3333-4333-8333-333333333333';
 
 const activeEmployee = [{ role: Role.EMPLOYEE, isActive: true }];
 const activeManager = [{ role: Role.MANAGER, isActive: true }];
-const taskRow = { id: TASK_ID, title: 'Fix water pump' };
+const taskRow = {
+  id: TASK_ID,
+  title: 'Fix water pump',
+  assigneeId: EMPLOYEE_ID,
+};
 
-const createBody: CreateTaskDto = {
+const manager = { id: MANAGER_ID, role: Role.MANAGER };
+const employee = { id: EMPLOYEE_ID, role: Role.EMPLOYEE };
+const otherEmployee = { id: TASK_ID, role: Role.EMPLOYEE };
+
+const createBody = {
   title: 'Fix water pump',
   dueAt: new Date('2026-12-20T09:00:00Z'),
   assigneeId: EMPLOYEE_ID,
-  createdById: MANAGER_ID,
-};
+} satisfies CreateTaskDto;
 
 async function createService(db: unknown) {
   const module: TestingModule = await Test.createTestingModule({
@@ -112,7 +123,7 @@ describe('TasksService.findAll', () => {
     const { db } = fakeDb(rows, 45);
     const service = await createService(db);
 
-    const result = await service.findAll({ page: '2', limit: '20' });
+    const result = await service.findAll({ page: '2', limit: '20' }, manager);
 
     expect(result).toEqual({
       data: rows,
@@ -124,7 +135,7 @@ describe('TasksService.findAll', () => {
     const { db, calls } = fakeDb([], 0);
     const service = await createService(db);
 
-    await service.findAll({ page: '3', limit: '500' });
+    await service.findAll({ page: '3', limit: '500' }, manager);
 
     expect(calls).toContainEqual({ method: 'limit', args: [50] });
     expect(calls).toContainEqual({ method: 'offset', args: [100] });
@@ -144,7 +155,7 @@ describe('TasksService.findAll', () => {
     const { db } = fakeDb([], 0);
     const service = await createService(db);
 
-    await expect(service.findAll(query)).rejects.toThrow(
+    await expect(service.findAll(query, manager)).rejects.toThrow(
       new BadRequestException(message),
     );
     expect(db.select).not.toHaveBeenCalled();
@@ -152,55 +163,58 @@ describe('TasksService.findAll', () => {
 });
 
 describe('TasksService.create', () => {
-  it('inserts the task and answers with it read back', async () => {
-    // Queries in order: assignee check, creator check, insert, findOne.
+  it('saves the logged-in manager as the creator and answers with the task', async () => {
+    // Queries in order: assignee check, insert, findOne.
     const { db, calls } = scriptedDb(
       activeEmployee,
-      activeManager,
       [{ id: TASK_ID }],
       [taskRow],
     );
     const service = await createService(db);
 
-    await expect(service.create(createBody)).resolves.toEqual(taskRow);
-    expect(calls).toContainEqual({ method: 'values', args: [createBody] });
+    await expect(service.create(createBody, manager)).resolves.toEqual(taskRow);
+    expect(calls).toContainEqual({
+      method: 'values',
+      args: [{ ...createBody, createdById: MANAGER_ID }],
+    });
   });
 
   it.each([
-    ['an unknown assignee', [], activeManager, 'assigneeId', 'employee'],
-    [
-      'an inactive assignee',
-      [{ role: Role.EMPLOYEE, isActive: false }],
-      activeManager,
-      'assigneeId',
-      'employee',
-    ],
-    [
-      'a manager as assignee',
-      activeManager,
-      activeManager,
-      'assigneeId',
-      'employee',
-    ],
-    [
-      'an employee as creator',
-      activeEmployee,
-      activeEmployee,
-      'createdById',
-      'manager',
-    ],
-  ])(
-    'rejects %s with a 400 and inserts nothing',
-    async (_, assignee, creator, field, role) => {
-      const { db } = scriptedDb(assignee, creator);
-      const service = await createService(db);
+    ['an unknown assignee', []],
+    ['an inactive assignee', [{ role: Role.EMPLOYEE, isActive: false }]],
+    ['a manager as assignee', activeManager],
+  ])('rejects %s with a 400 and inserts nothing', async (_, assignee) => {
+    const { db } = scriptedDb(assignee);
+    const service = await createService(db);
 
-      await expect(service.create(createBody)).rejects.toThrow(
-        new BadRequestException(`${field} must be the id of an active ${role}`),
-      );
-      expect(db.insert).not.toHaveBeenCalled();
-    },
-  );
+    await expect(service.create(createBody, manager)).rejects.toThrow(
+      new BadRequestException(
+        'assigneeId must be the id of an active employee',
+      ),
+    );
+    expect(db.insert).not.toHaveBeenCalled();
+  });
+});
+
+describe('TasksService.findOne', () => {
+  it.each([
+    ['the assignee', employee],
+    ['a manager', manager],
+  ])('shows the task to %s', async (_, user) => {
+    const { db } = scriptedDb([taskRow]);
+    const service = await createService(db);
+
+    await expect(service.findOne(TASK_ID, user)).resolves.toEqual(taskRow);
+  });
+
+  it('refuses another employee', async () => {
+    const { db } = scriptedDb([taskRow]);
+    const service = await createService(db);
+
+    await expect(service.findOne(TASK_ID, otherEmployee)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
 });
 
 describe('TasksService.update', () => {
@@ -208,7 +222,7 @@ describe('TasksService.update', () => {
     const { db } = scriptedDb();
     const service = await createService(db);
 
-    await expect(service.update(TASK_ID, {})).rejects.toThrow(
+    await expect(service.update(TASK_ID, {}, manager)).rejects.toThrow(
       new BadRequestException('Send at least one field to change'),
     );
     expect(db.update).not.toHaveBeenCalled();
@@ -219,7 +233,7 @@ describe('TasksService.update', () => {
     const { db, calls } = scriptedDb([{ id: TASK_ID }], [taskRow]);
     const service = await createService(db);
 
-    await service.update(TASK_ID, { dueAt });
+    await service.update(TASK_ID, { dueAt }, manager);
 
     expect(calls).toContainEqual({
       method: 'set',
@@ -231,7 +245,7 @@ describe('TasksService.update', () => {
     const { db, calls } = scriptedDb([{ id: TASK_ID }], [taskRow]);
     const service = await createService(db);
 
-    await service.update(TASK_ID, { title: 'New title' });
+    await service.update(TASK_ID, { title: 'New title' }, manager);
 
     expect(calls).toContainEqual({
       method: 'set',
@@ -244,7 +258,7 @@ describe('TasksService.update', () => {
     const service = await createService(db);
 
     await expect(
-      service.update(TASK_ID, { assigneeId: EMPLOYEE_ID }),
+      service.update(TASK_ID, { assigneeId: EMPLOYEE_ID }, manager),
     ).rejects.toThrow(BadRequestException);
     expect(db.update).not.toHaveBeenCalled();
   });
@@ -254,7 +268,7 @@ describe('TasksService.update', () => {
     const service = await createService(db);
 
     await expect(
-      service.update(TASK_ID, { title: 'New title' }),
+      service.update(TASK_ID, { title: 'New title' }, manager),
     ).rejects.toThrow(new NotFoundException(`Task ${TASK_ID} not found`));
   });
 });
@@ -264,7 +278,7 @@ describe('TasksService.remove', () => {
     const { db, calls } = scriptedDb([{ id: TASK_ID }], [taskRow]);
     const service = await createService(db);
 
-    await expect(service.remove(TASK_ID)).resolves.toEqual(taskRow);
+    await expect(service.remove(TASK_ID, manager)).resolves.toEqual(taskRow);
     expect(calls).toContainEqual({
       method: 'set',
       args: [{ status: TaskStatus.CANCELLED }],
@@ -276,7 +290,7 @@ describe('TasksService.remove', () => {
     const { db } = scriptedDb([]);
     const service = await createService(db);
 
-    await expect(service.remove(TASK_ID)).rejects.toThrow(
+    await expect(service.remove(TASK_ID, manager)).rejects.toThrow(
       new NotFoundException(`Task ${TASK_ID} not found`),
     );
   });

@@ -19,7 +19,8 @@ const hasCoordinates = (dto: CreateIssueDto) =>
 
 /**
  * Body of POST /issues (any logged-in user). The server sets everything else:
- * id, status (always OPEN), resolvedById, resolvedAt, createdAt and updatedAt.
+ * id, status (always OPEN), reportedById (the logged-in user), resolvedById,
+ * resolvedAt, createdAt and updatedAt.
  * Photos and PDFs are uploaded separately as attachments.
  */
 export class CreateIssueDto {
@@ -64,11 +65,4 @@ export class CreateIssueDto {
   @IsOptional()
   @IsUUID()
   taskId?: string | null;
-
-  /**
-   * The User reporting the issue.
-   * TODO(auth): remove from the body and take it from the logged-in user.
-   */
-  @IsUUID()
-  reportedById: string;
 }

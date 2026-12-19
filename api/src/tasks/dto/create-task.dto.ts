@@ -20,7 +20,8 @@ const hasCoordinates = (dto: CreateTaskDto) =>
 
 /**
  * Body of POST /tasks (manager only). The server sets everything else:
- * id, status (always PENDING), completedAt, createdAt and updatedAt.
+ * id, status (always PENDING), createdById (the logged-in manager),
+ * completedAt, createdAt and updatedAt.
  */
 export class CreateTaskDto {
   @IsString()
@@ -65,11 +66,4 @@ export class CreateTaskDto {
   /** The employee (User id) doing the task. */
   @IsUUID()
   assigneeId: string;
-
-  /**
-   * The manager (User id) creating the task.
-   * TODO(auth): remove from the body and take it from the logged-in user.
-   */
-  @IsUUID()
-  createdById: string;
 }

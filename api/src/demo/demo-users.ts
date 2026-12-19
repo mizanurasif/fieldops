@@ -1,8 +1,10 @@
+import bcrypt from 'bcrypt';
 import { Role, type User } from '../users/entities/user.entity.js';
 import { demoId, hoursFromNow } from './demo-helpers.js';
 
-/** Placeholder hash. Real hashes come from bcrypt when auth is built. */
-const DEMO_PASSWORD_HASH = 'not-a-real-hash';
+/** Every demo account logs in with this password. Local development only. */
+export const DEMO_PASSWORD = 'fieldops123';
+const DEMO_PASSWORD_HASH = bcrypt.hashSync(DEMO_PASSWORD, 12);
 
 export const DEMO_MANAGER_ID = demoId('a', 1);
 export const DEMO_EMPLOYEE_IDS = {
