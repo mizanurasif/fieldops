@@ -30,8 +30,8 @@ class MyApp extends ConsumerWidget {
   }
 }
 
-/// Temporary home screen for checking the theme. It will be replaced by the
-/// login screen and the router later.
+/// Temporary role picker, shown after login. It goes away once login returns a
+/// user with a role and the router can redirect by it.
 class HomePage extends ConsumerWidget {
   const HomePage({super.key});
 

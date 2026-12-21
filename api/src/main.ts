@@ -20,6 +20,11 @@ async function bootstrap() {
     }),
   });
   app.use(requestLogger);
+  if (!isProduction) {
+    // Lets the Flutter web app call the API from Chrome. Any port, because
+    // `flutter run -d chrome` picks a random one each time.
+    app.enableCors({ origin: /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ });
+  }
   await app.listen(process.env.PORT ?? 3000);
 }
 await bootstrap();

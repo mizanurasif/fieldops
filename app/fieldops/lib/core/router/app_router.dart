@@ -1,6 +1,8 @@
 import 'package:fieldops/core/router/employee_shell.dart';
 import 'package:fieldops/core/router/manager_shell.dart';
 import 'package:fieldops/core/router/route_names.dart';
+import 'package:fieldops/features/auth/login_screen.dart';
+import 'package:fieldops/features/auth/register_screen.dart';
 import 'package:fieldops/features/deshboard/employee_home_screen.dart';
 import 'package:fieldops/features/deshboard/manager_deshboard_screen.dart';
 import 'package:fieldops/features/issues/issue_list_screen.dart';
@@ -11,8 +13,23 @@ import 'package:fieldops/main.dart';
 import 'package:go_router/go_router.dart';
 
 final GoRouter appRouter = GoRouter(
+  initialLocation: '/login',
   routes: [
-    GoRoute(path: "/", builder: (context, state) => const HomePage()),
+    GoRoute(
+      name: RouteNames.login,
+      path: '/login',
+      builder: (context, state) => const LoginScreen(),
+    ),
+    GoRoute(
+      name: RouteNames.register,
+      path: '/register',
+      builder: (context, state) => const RegisterScreen(),
+    ),
+    GoRoute(
+      name: RouteNames.rolePicker,
+      path: '/',
+      builder: (context, state) => const HomePage(),
+    ),
 
     // EMPLOYEE SHELL: one branch per bottom-nav tab, in the same order as the
     // tab icons in EmployeeShell. indexedStack keeps every tab alive, so a
