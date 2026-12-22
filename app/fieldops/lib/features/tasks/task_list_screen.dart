@@ -1,93 +1,69 @@
+import 'dart:async';
+
 import 'package:fieldops/core/widgets/app_bar/employee_app_bar.dart';
 import 'package:fieldops/core/widgets/task_card.dart';
-import 'package:fieldops/features/tasks/domain/priority.dart';
+import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
+import 'package:fieldops/features/tasks/presentation/task_filter_status.dart';
+import 'package:fieldops/features/tasks/presentation/tasks_provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class TaskListScreen extends StatefulWidget {
+class TaskListScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<TaskListScreen> createState() => _TaskListScreenState();
+  ConsumerState<TaskListScreen> createState() => _TaskListScreenState();
 }
 
-class _TaskListScreenState extends State<TaskListScreen> {
-  bool showAll = false;
+class _TaskListScreenState extends ConsumerState<TaskListScreen> {
+  /// The three buttons. null = "All".
+  static const _filters = [null, TaskStatus.pending, TaskStatus.completed];
 
-  String _selectedFilter = 'All';
-  final List<String> _filters = ['All', 'Pending', 'Completed'];
+  late final TextEditingController _searchController;
+  Timer? _debounce;
 
-  static const _todayTasks = [
-    (
-      title: 'Fix water pump, Block C',
-      location: 'Mirpur 10',
-      due: 'Today 9:00 AM',
-      priority: Priority.urgent,
-      status: TaskStatus.inProgress,
-      isOverdue: true,
-    ),
-    (
-      title: 'Fix water pump, Block C',
-      location: 'Mirpur 10',
-      due: 'Today 9:00 AM',
-      priority: Priority.urgent,
-      status: TaskStatus.inProgress,
-      isOverdue: true,
-    ),
-    (
-      title: 'Fix water pump, Block C',
-      location: 'Mirpur 10',
-      due: 'Today 9:00 AM',
-      priority: Priority.urgent,
-      status: TaskStatus.inProgress,
-      isOverdue: true,
-    ),
-    (
-      title: 'Replace street light, Road 12',
-      location: 'Dhanmondi',
-      due: 'Today 1:00 PM',
-      priority: Priority.high,
-      status: TaskStatus.pending,
-      isOverdue: false,
-    ),
-    (
-      title: 'Inspect generator room',
-      location: 'Gulshan 2',
-      due: 'Today 4:30 PM',
-      priority: Priority.medium,
-      status: TaskStatus.pending,
-      isOverdue: false,
-    ),
-    (
-      title: 'Replace street light, Road 12',
-      location: 'Dhanmondi',
-      due: 'Today 1:00 PM',
-      priority: Priority.high,
-      status: TaskStatus.pending,
-      isOverdue: false,
-    ),
-    (
-      title: 'Inspect generator room',
-      location: 'Gulshan 2',
-      due: 'Today 4:30 PM',
-      priority: Priority.medium,
-      status: TaskStatus.pending,
-      isOverdue: false,
-    ),
-  ];
+  @override
+  void initState() {
+    super.initState();
+    // Start with the saved search, so it is still there after navigating back.
+    _searchController = TextEditingController(
+      text: ref.read(taskFilterProvider).search,
+    );
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  /// Waits 400 ms after the last key press before searching, so typing
+  /// "pump" sends one request instead of four.
+  void _onSearchChanged(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () {
+      ref.read(taskFilterProvider.notifier).setSearch(text);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    final tasks = ref.watch(tasksProvider);
+    final selectedStatus = ref.watch(taskFilterProvider).status;
+
     return Scaffold(
       backgroundColor: colors.surface,
       appBar: EmployeeAppBar(title: 'My Task'),
       body: Column(
         children: [
           Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: TextField(
+              controller: _searchController,
+              onChanged: _onSearchChanged,
               decoration: InputDecoration(
                 hintText: 'Search tasks...',
                 prefixIcon: const Icon(Icons.search),
@@ -97,62 +73,88 @@ class _TaskListScreenState extends State<TaskListScreen> {
               ),
             ),
           ),
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: _filters.map((filter) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 12),
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      side: const BorderSide(
-                        color: Colors.blue, // Border color
-                        width: 1.0, // Border thickness
-                      ),
-
-                      backgroundColor: filter == _selectedFilter
-                          ? colors.primary
-                          : colors.surface,
-                    ),
-                    onPressed: () {
-                      setState(() {
-                        _selectedFilter = filter;
-                      });
-                    },
-                    child: Text(
-                      filter,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               children: [
-                for (final task in _todayTasks)
+                for (final status in _filters)
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: TaskCard(
-                      title: task.title,
-                      location: task.location,
-                      due: task.due,
-                      priority: task.priority,
-                      status: task.status,
-                      isOverdue: task.isOverdue,
+                    padding: const EdgeInsets.only(right: 12),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        side: const BorderSide(color: Colors.blue),
+                        backgroundColor: status == selectedStatus
+                            ? colors.primary
+                            : colors.surface,
+                      ),
+                      onPressed: () => ref
+                          .read(taskFilterProvider.notifier)
+                          .setStatus(status),
+                      child: Text(
+                        status?.label ?? 'All',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: status == selectedStatus
+                              ? colors.onPrimary
+                              : colors.onSurface,
+                        ),
+                      ),
                     ),
                   ),
               ],
+            ),
+          ),
+          Expanded(
+            child: tasks.when(
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, _) => Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(error.toString()),
+                    TextButton(
+                      onPressed: () => ref.invalidate(tasksProvider),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+              data: (tasks) => RefreshIndicator(
+                onRefresh: () => ref.refresh(tasksProvider.future),
+                child: tasks.isEmpty
+                    ? ListView(
+                        // A ListView, so pull-to-refresh still works when empty.
+                        children: const [
+                          SizedBox(height: 80),
+                          Center(child: Text('No tasks found')),
+                        ],
+                      )
+                    : _buildList(tasks),
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+Widget _buildList(List<Task> tasks) {
+  return ListView(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    children: [
+      for (final task in tasks)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: TaskCard(
+            title: task.title,
+            location: task.locationName ?? 'No location',
+            due: task.dueAt.toString(),
+            priority: task.priority,
+            status: task.status,
+            isOverdue: task.isOverdue,
+          ),
+        ),
+    ],
+  );
 }

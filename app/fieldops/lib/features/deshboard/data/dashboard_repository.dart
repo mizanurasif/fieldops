@@ -26,9 +26,7 @@ class DashboardRepository {
         '/dashboard/employee',
         // Becomes ?utcOffset=360 in Bangladesh, so the server's "due today"
         // means today on the phone's clock, not in UTC.
-        queryParameters: {
-          'utcOffset': DateTime.now().timeZoneOffset.inMinutes,
-        },
+        queryParameters: {'utcOffset': DateTime.now().timeZoneOffset.inMinutes},
       );
       return EmployeeDashboard.fromJson(response.data!);
     } on DioException catch (e) {

@@ -4,15 +4,16 @@ import {
   type Task,
   TaskStatus,
 } from '../tasks/entities/task.entity.js';
+import { generatedTaskActivities, generatedTasks } from './demo-generated.js';
 import { demoId, hoursFromNow } from './demo-helpers.js';
 import { DEMO_EMPLOYEE_IDS as E, DEMO_MANAGER_ID } from './demo-users.js';
 
 /**
- * 10 demo tasks covering every status and priority:
+ * 10 hand-written demo tasks covering every status and priority:
  * - 3 COMPLETED, 2 IN_PROGRESS, 4 PENDING (one overdue), 1 CANCELLED
  * - with and without coordinates, and one without any location
  */
-export const demoTasks: Task[] = [
+const handwrittenTasks: Task[] = [
   {
     id: demoId('b', 1),
     title: 'Inspect water pump',
@@ -210,7 +211,7 @@ export const demoTasks: Task[] = [
  * Employee entries carry the GPS position where they made the change;
  * manager entries (done from the office/app) have none.
  */
-export const demoTaskActivities: TaskActivity[] = [
+const handwrittenTaskActivities: TaskActivity[] = [
   // Task 1: Inspect water pump (COMPLETED)
   {
     id: demoId('c', 1),
@@ -433,4 +434,12 @@ export const demoTaskActivities: TaskActivity[] = [
     lng: -0.1001,
     createdAt: hoursFromNow(-2),
   },
+];
+
+/** The 10 hand-written tasks plus 90 generated ones (see demo-generated.ts). */
+export const demoTasks: Task[] = [...handwrittenTasks, ...generatedTasks];
+
+export const demoTaskActivities: TaskActivity[] = [
+  ...handwrittenTaskActivities,
+  ...generatedTaskActivities,
 ];

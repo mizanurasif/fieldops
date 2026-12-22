@@ -4,11 +4,12 @@ import {
   IssueSeverity,
   IssueStatus,
 } from '../issues/entities/issue.entity.js';
+import { generatedIssues } from './demo-generated.js';
 import { demoId, hoursFromNow } from './demo-helpers.js';
 import { DEMO_EMPLOYEE_IDS as E, DEMO_MANAGER_ID } from './demo-users.js';
 
 /**
- * 7 demo issues covering every category, severity and status:
+ * 7 hand-written demo issues covering every category, severity and status:
  * - 3 OPEN, 2 ACKNOWLEDGED, 2 RESOLVED
  * - 5 linked to one of the reporter's own tasks, 2 standalone
  * - one where reverse geocoding failed (no address) and one where location
@@ -16,7 +17,7 @@ import { DEMO_EMPLOYEE_IDS as E, DEMO_MANAGER_ID } from './demo-users.js';
  * Times fit the task histories in demo-tasks.ts, e.g. an issue on a task is
  * reported while the employee is on site.
  */
-export const demoIssues: Issue[] = [
+const handwrittenIssues: Issue[] = [
   {
     id: demoId('d', 1),
     title: 'Light pole is leaning',
@@ -152,3 +153,6 @@ export const demoIssues: Issue[] = [
     updatedAt: hoursFromNow(-4),
   },
 ];
+
+/** The 7 hand-written issues plus the generated ones (see demo-generated.ts). */
+export const demoIssues: Issue[] = [...handwrittenIssues, ...generatedIssues];
