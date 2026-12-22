@@ -8,6 +8,8 @@ import 'package:fieldops/main.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'fake_dashboards.dart';
+
 /// The only password the fake accepts.
 const testPassword = 'password123';
 
@@ -81,6 +83,7 @@ Future<void> pumpApp(WidgetTester tester, {User? user}) async {
         authControllerProvider.overrideWith(() {
           return FakeAuthController(startUser: user);
         }),
+        ...fakeDashboardOverrides,
       ],
       child: const MyApp(),
     ),

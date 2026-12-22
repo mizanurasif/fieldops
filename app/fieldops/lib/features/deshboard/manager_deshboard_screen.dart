@@ -3,69 +3,98 @@ import 'package:fieldops/features/deshboard/components/manager_deshboard.dart';
 import 'package:fieldops/features/deshboard/components/manager_line_graph.dart';
 import 'package:fieldops/features/deshboard/components/manager_pie_chart.dart';
 import 'package:fieldops/core/widgets/deadline_task_card.dart';
+import 'package:fieldops/features/deshboard/domain/manager_dashboard.dart';
+import 'package:fieldops/features/deshboard/presentation/manager_dashboard_provider.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ManageDeshboardScreen extends StatefulWidget {
+class ManageDeshboardScreen extends ConsumerStatefulWidget {
   const new({super.key});
 
   @override
-  State<ManageDeshboardScreen> createState() => _ManageDeshboardScreenState();
+  ConsumerState<ManageDeshboardScreen> createState() => _ManageDeshboardScreenState();
 }
 
-class _ManageDeshboardScreenState extends State<ManageDeshboardScreen> {
-  final List<String> items = [
-    'Card 1',
-    'Card 2',
-    'Card 3',
-    'Card 4',
-    'Card 5',
-    'Card 6',
-    'Card 7',
-  ];
+class _ManageDeshboardScreenState extends ConsumerState<ManageDeshboardScreen> {
+
   static const _collapsedCount = 2;
   bool _showAllDeadlines = false;
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final visibleItems = _showAllDeadlines
-        ? items
-        : items.take(_collapsedCount).toList();
-    // No bottomNavigationBar here: ManagerShell draws it around this screen.
+    final colorScheme = Theme.of(context).colorScheme;   
+    final dashboardAsync = ref.watch(managerDashboardProvider);
     return Scaffold(
       appBar: ManagerAppBar(),
       backgroundColor: colorScheme.surface,
       // ListView, not Column: the cards and two charts are taller than a phone
       // screen, and a Column can't scroll (it would overflow instead).
-      body: ListView(
-        children: [
-          const ManagerDeshboard(),
-          const ManagerPieChart(),
-          const ManagerLineGraph(),
-          _SectionHeader(
-            title: 'Needs Attention',
-            expanded: _showAllDeadlines,
-            onToggle: () =>
-                setState(() => _showAllDeadlines = !_showAllDeadlines),
-          ),
-          // Spread the cards straight into this ListView. A second ListView
-          // in here would get unbounded height and break the whole screen.
-          ...visibleItems.map(
-            (item) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              child: DeadlineTaskCard(
-                title: item,
-                employeeName: 'Md Mizanur Rahman',
-                due: 'Today 9:00 AM',
-                priority: Priority.urgent,
-                isOverdue: true,
+      body:  dashboardAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(error.toString()),
+              TextButton(
+                onPressed: () => ref.invalidate(managerDashboardProvider),
+                child: const Text('Retry'),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
+        data: (dashboard) => RefreshIndicator(
+          // throw away the cached result and fetch again
+          // Pull down to fetch again. Awaiting .future keeps the spinner
+          // visible until the new data arrives.
+          onRefresh: () => ref.refresh(managerDashboardProvider.future),
+          child: _buildList(dashboard),
+        ),
       ),
     );
+  }
+
+ Widget _buildList(ManagerDashboard dashboard) {
+    final tasks = dashboard.needsAttention;
+    final visible = _showAllDeadlines ? tasks : tasks.take(_collapsedCount).toList();
+
+    return ListView(
+      children: [
+        ManagerDeshboard(dashboard: dashboard),
+        ManagerPieChart(statusCounts: dashboard.statusCounts),
+        ManagerLineGraph(priorityCounts: dashboard.priorityCounts),
+        _SectionHeader(
+          title: 'Needs Attention',
+          expanded: _showAllDeadlines,
+          onToggle: () => setState(() => _showAllDeadlines = !_showAllDeadlines),
+        ),
+        if (tasks.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Nothing urgent or overdue 🎉'),
+          ),
+        ...visible.map(
+          (task) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: DeadlineTaskCard(
+              title: task.title,
+              employeeName: task.assigneeName,
+              due: _formatDue(task.dueAt),
+              priority: task.priority,
+              isOverdue: task.isOverdue,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _formatDue(DateTime d) {
+    final time = TimeOfDay.fromDateTime(d).format(context);
+    final now = DateTime.now();
+    final isToday = d.year == now.year && d.month == now.month && d.day == now.day;
+    return isToday ? 'Today $time' : '${d.day}/${d.month} $time';
   }
 }
 

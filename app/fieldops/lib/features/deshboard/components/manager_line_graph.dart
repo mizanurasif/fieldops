@@ -1,24 +1,29 @@
+import 'package:fieldops/core/widgets/task_chips.dart';
+import 'package:fieldops/features/tasks/domain/priority.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// "Open tasks by priority" card from the FieldOps UI design: one row per
 /// priority with a label, a rounded progress bar and the count.
 /// Counts are placeholders until the DashboardRepository exists.
 class ManagerLineGraph extends StatelessWidget {
-  const ManagerLineGraph({super.key});
-
+  ManagerLineGraph({required this.priorityCounts, super.key});
+  final Map<Priority, int> priorityCounts;
   // Same order and colours as the design (UI guide's priority table).
-  static const _bars = [
-    (label: 'Urgent', count: 6, color: Color(0xFFD32F2F)),
-    (label: 'High', count: 14, color: Color(0xFFF57C00)),
-    (label: 'Medium', count: 22, color: Color(0xFF1976D2)),
-    (label: 'Low', count: 13, color: Color(0xFF757575)),
-  ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final total = _bars.fold(0, (sum, bar) => sum + bar.count);
+    final bars = [
+      for (final p in [
+        Priority.urgent,
+        Priority.high,
+        Priority.medium,
+        Priority.low,
+      ])
+        (label: p.label, count: priorityCounts[p]!, color: p.color),
+    ];
+    final total = bars.fold(0, (sum, bar) => sum + bar.count);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -31,7 +36,7 @@ class ManagerLineGraph extends StatelessWidget {
             children: [
               Text('Open tasks by priority', style: theme.textTheme.titleSmall),
               const SizedBox(height: 8),
-              for (final bar in _bars)
+              for (final bar in bars)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 3),
                   child: Row(

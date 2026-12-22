@@ -1,15 +1,38 @@
+import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ManagerPieChart extends StatefulWidget {
-  const ManagerPieChart({super.key});
-
+  const ManagerPieChart({required this.statusCounts, super.key});
+  final Map<TaskStatus, int> statusCounts;
   @override
   State<ManagerPieChart> createState() => _ManagerPieChartState();
 }
 
 class _ManagerPieChartState extends State<ManagerPieChart> {
   int touchedIndex = -1;
+  List<({Color color, String label, int count})> get _slices => [
+    (
+      color: Colors.red,
+      label: 'Pending',
+      count: widget.statusCounts[TaskStatus.pending]!,
+    ),
+    (
+      color: Colors.blue,
+      label: 'In Progress',
+      count: widget.statusCounts[TaskStatus.inProgress]!,
+    ),
+    (
+      color: Colors.green,
+      label: 'Completed',
+      count: widget.statusCounts[TaskStatus.completed]!,
+    ),
+    (
+      color: Colors.lightBlue,
+      label: 'Cancelled',
+      count: widget.statusCounts[TaskStatus.cancelled]!,
+    ),
+  ];
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -84,29 +107,12 @@ class _ManagerPieChartState extends State<ManagerPieChart> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  const Indicator(
-                    color: Colors.red,
-                    text: 'Pending',
-                    tasks: 25,
-                  ),
-                  const SizedBox(height: 4),
-                  const Indicator(
-                    color: Colors.blue,
-                    text: 'In Progress',
-                    tasks: 34,
-                  ),
-                  const SizedBox(height: 4),
-                  const Indicator(
-                    color: Colors.green,
-                    text: 'Completed',
-                    tasks: 25,
-                  ),
-                  const SizedBox(height: 4),
-                  const Indicator(
-                    color: Colors.lightBlue,
-                    text: 'Cancelled',
-                    tasks: 25,
-                  ),
+                  // Legend: replace the four const Indicators with
+
+                  for (final s in _slices) ...[
+                    Indicator(color: s.color, text: s.label, tasks: s.count),
+                    const SizedBox(height: 4),
+                  ],
                 ],
               ),
             ),
@@ -116,26 +122,19 @@ class _ManagerPieChartState extends State<ManagerPieChart> {
     );
   }
 
-  // One entry per slice, in the same order and colours as the legend.
-  static const _slices = [
-    (color: Colors.red, value: 40.0),
-    (color: Colors.blue, value: 30.0),
-    (color: Colors.green, value: 15.0),
-    (color: Colors.lightBlue, value: 15.0),
-  ];
-
   List<PieChartSectionData> showingSections(
     double radius,
     double touchedRadius,
   ) {
     const shadows = [Shadow(color: Colors.black, blurRadius: 2)];
+    final total = _slices.fold(0, (sum, s) => sum + s.count);
     return List.generate(_slices.length, (i) {
       final isTouched = i == touchedIndex;
       final slice = _slices[i];
       return PieChartSectionData(
         color: slice.color,
-        value: slice.value,
-        title: '${slice.value.toInt()}%',
+        value: slice.count.toDouble(),
+        title: total == 0 ? '' : '${(slice.count * 100 / total).round()}%',
         radius: isTouched ? touchedRadius : radius,
         titleStyle: TextStyle(
           // Small text: the ring is only ~35-45 px thick.

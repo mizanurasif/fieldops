@@ -1,11 +1,13 @@
 import 'package:fieldops/core/widgets/stat_card.dart';
+import 'package:fieldops/features/deshboard/domain/manager_dashboard.dart';
+import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The manager dashboard's 2×2 grid of task counts.
 /// The numbers are placeholders until the DashboardRepository exists (Step 7).
 class ManagerDeshboard extends StatelessWidget {
-  const new({super.key});
-
+  const new({required this.dashboard, super.key});
+  final ManagerDashboard dashboard;
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
@@ -23,9 +25,9 @@ class ManagerDeshboard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Expanded(
+                Expanded(
                   child: StatCard(
-                    value: 34,
+                    value: dashboard.statusCounts[TaskStatus.pending]!,
                     label: 'Pending',
                     icon: Icons.schedule,
                   ),
@@ -33,7 +35,7 @@ class ManagerDeshboard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: StatCard(
-                    value: 21,
+                    value: dashboard.statusCounts[TaskStatus.inProgress]!,
                     label: 'In progress',
                     icon: Icons.autorenew,
                     color: colorScheme.tertiary,
@@ -47,9 +49,9 @@ class ManagerDeshboard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Expanded(
+                Expanded(
                   child: StatCard(
-                    value: 18,
+                    value: dashboard.completedLast7Days,
                     label: 'Done this week',
                     icon: Icons.check_circle_outline,
                     color: Colors.green,
@@ -58,7 +60,7 @@ class ManagerDeshboard extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: StatCard(
-                    value: 6,
+                    value: dashboard.overdueCount,
                     label: 'Overdue',
                     icon: Icons.warning_amber_rounded,
                     color: colorScheme.error,

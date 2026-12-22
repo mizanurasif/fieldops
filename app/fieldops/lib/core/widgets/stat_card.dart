@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 /// A dashboard tile: an icon, a big number and a label underneath.
 /// Border, corner radius and background come from the theme's cardTheme.
 class StatCard extends StatelessWidget {
-  const new({
+  new({
     required this.value,
     required this.label,
     required this.icon,
