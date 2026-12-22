@@ -1,3 +1,4 @@
+import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/features/auth/auth_controller.dart';
 import 'package:fieldops/features/auth/auth_validators.dart';
@@ -40,12 +41,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         );
     if (!mounted) return;
 
-    if (ok) {
-      context.goNamed(RouteNames.rolePicker);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Registration failed. Please try again.')),
-      );
+    // On success the router's redirect opens the employee home screen.
+    if (!ok) {
+      // Show the API's message, e.g. "This email is already registered".
+      var message = 'Registration failed. Please try again.';
+      final error = ref.read(authControllerProvider).error;
+      if (error is AppException) {
+        message = error.message;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 

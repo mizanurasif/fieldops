@@ -2,7 +2,6 @@ class RouteNames {
   // Auth
   static const login = "login";
   static const register = "register";
-  static const rolePicker = "rolePicker";
 
   // Manager tabs
   static const deshboardManager = "deshboard";

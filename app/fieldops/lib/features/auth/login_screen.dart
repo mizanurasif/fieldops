@@ -1,3 +1,4 @@
+import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/features/auth/auth_controller.dart';
 import 'package:fieldops/features/auth/auth_validators.dart';
@@ -34,19 +35,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         .login(email: _email.text.trim(), password: _password.text);
     if (!mounted) return;
 
-    if (ok) {
-      // Until login returns a user with a role, pick the role by hand.
-      context.goNamed(RouteNames.rolePicker);
-    } else {
-      _showMessage('Login failed. Please try again.');
+    // On success the router's redirect opens the user's home screen.
+    if (!ok) {
+      // Show the API's message, e.g. "Wrong email or password".
+      var message = 'Login failed. Please try again.';
+      final error = ref.read(authControllerProvider).error;
+      if (error is AppException) {
+        message = error.message;
+      }
+      _showMessage(message);
     }
   }
 
-  Future<void> _forgotPassword() async {
-    await ref
-        .read(authControllerProvider.notifier)
-        .forgotPassword(email: _email.text.trim());
-    if (!mounted) return;
+  void _forgotPassword() {
+    // TODO(auth): the API has no password-reset endpoint yet.
     _showMessage('Password reset is not available yet.');
   }
 
