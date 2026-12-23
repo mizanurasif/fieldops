@@ -1,4 +1,5 @@
 import 'package:fieldops/core/network/app_exception.dart';
+import 'package:fieldops/core/widgets/coming_soon_box.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fieldops/features/tasks/presentation/task_status_controller.dart';
@@ -127,14 +128,14 @@ class _TaskUpdateDialogState extends ConsumerState<_TaskUpdateDialog> {
               ),
               const SizedBox(height: 8),
               // TODO(tasks): pick a photo with image_picker.
-              const _Placeholder(
+              const ComingSoonBox(
                 icon: Icons.add_a_photo_outlined,
                 text: 'Photo · coming soon',
                 height: 72,
               ),
               const SizedBox(height: 12),
               // TODO(tasks): show the GPS position with flutter_map.
-              const _Placeholder(
+              const ComingSoonBox(
                 icon: Icons.map_outlined,
                 text: 'Map · coming soon',
                 height: 110,
@@ -165,44 +166,6 @@ class _TaskUpdateDialogState extends ConsumerState<_TaskUpdateDialog> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Grey box standing in for a feature that isn't built yet.
-class _Placeholder extends StatelessWidget {
-  const _Placeholder({
-    required this.icon,
-    required this.text,
-    required this.height,
-  });
-
-  final IconData icon;
-  final String text;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      height: height,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, color: colors.onSurfaceVariant),
-          const SizedBox(height: 4),
-          Text(
-            text,
-            style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
           ),
         ],
       ),

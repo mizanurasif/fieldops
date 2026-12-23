@@ -20,10 +20,13 @@ class Issue {
     required this.address,
     required this.taskId,
     required this.reportedById,
+    this.reportedByName,
+    this.assigneeId,
+    this.assigneeName,
     required this.resolvedById,
     required this.resolvedAt,
-    required this.createdAt,
-    required this.updatedAt,
+    this.createdAt,
+    this.updatedAt,
   });
 
   /// Builds an issue from one item of the API's JSON response.
@@ -42,11 +45,16 @@ class Issue {
       address: json['address'] as String?,
       taskId: json['taskId'] as String?,
       reportedById: json['reportedById'] as String,
+      reportedByName:
+          (json['reportedBy'] as Map<String, dynamic>?)?['name'] as String?,
+      assigneeId: json['assigneeId'] as String?,
+      assigneeName:
+          (json['assignee'] as Map<String, dynamic>?)?['name'] as String?,
       resolvedById: json['resolvedById'] as String?,
       // Dates arrive as ISO 8601 strings in UTC, e.g. "2026-12-14T10:00:00.000Z".
       resolvedAt: _parseDate(json['resolvedAt'] as String?),
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      updatedAt: DateTime.parse(json['updatedAt'] as String),
+      createdAt: _parseDate(json['createdAt'] as String?),
+      updatedAt: _parseDate(json['updatedAt'] as String?),
     );
   }
 
@@ -73,14 +81,23 @@ class Issue {
   /// The employee (user id) who reported the issue.
   final String reportedById;
 
+  /// The reporter's name. The API sends it as `reportedBy: {id, name}`.
+  final String? reportedByName;
+
+  /// Who has to fix it (user id and name). Null until a manager assigns
+  /// someone.
+  final String? assigneeId;
+  final String? assigneeName;
+
   /// The manager (user id) who resolved it. Null until it is resolved.
   final String? resolvedById;
 
   /// When it was resolved. Null until it is resolved.
   final DateTime? resolvedAt;
 
-  final DateTime createdAt;
-  final DateTime updatedAt;
+  /// Null for now: the /issues endpoints don't send these two yet.
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   /// True when the issue has GPS coordinates and can be shown on a map.
   bool get hasLocation => lat != null && lng != null;
@@ -98,10 +115,15 @@ class Issue {
     'address': address,
     'taskId': taskId,
     'reportedById': reportedById,
+    if (reportedByName != null)
+      'reportedBy': {'id': reportedById, 'name': reportedByName},
+    'assigneeId': assigneeId,
+    if (assigneeName != null)
+      'assignee': {'id': assigneeId, 'name': assigneeName},
     'resolvedById': resolvedById,
     'resolvedAt': resolvedAt?.toIso8601String(),
-    'createdAt': createdAt.toIso8601String(),
-    'updatedAt': updatedAt.toIso8601String(),
+    'createdAt': createdAt?.toIso8601String(),
+    'updatedAt': updatedAt?.toIso8601String(),
   };
 
   static DateTime? _parseDate(String? value) =>

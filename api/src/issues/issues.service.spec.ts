@@ -4,6 +4,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { getDrizzleToken } from '@nestjs/drizzle';
+import { type SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Role } from '../users/entities/user.entity.js';
 import type { CreateIssueDto } from './dto/create-issue.dto.js';
@@ -76,6 +78,7 @@ const openIssue = {
   id: ISSUE_ID,
   status: IssueStatus.OPEN,
   reportedById: EMPLOYEE_ID,
+  assigneeId: null as string | null,
 };
 const resolvedIssue = { ...openIssue, status: IssueStatus.RESOLVED };
 
@@ -144,6 +147,7 @@ describe('IssuesService.findAll', () => {
     [{ category: 'WEATHER' }, 'category has invalid value(s): WEATHER'],
     [{ severity: 'LOW,URGENT' }, 'severity has invalid value(s): URGENT'],
     [{ reportedById: '42' }, 'reportedById must be a UUID'],
+    [{ assigneeId: '42' }, 'assigneeId must be a UUID'],
     [
       { sort: 'secret:asc' },
       'sort must be one of createdAt, updatedAt, severity, title with :asc or :desc',
@@ -159,7 +163,47 @@ describe('IssuesService.findAll', () => {
   });
 });
 
+describe('IssuesService.findAll visibility', () => {
+  /** The SQL condition findAll sends for this query and user. */
+  async function whereFor(query: object, user: typeof manager) {
+    const { db, calls } = scriptedDb([], [{ total: 0 }]);
+    const service = await createService(db);
+    await service.findAll(query, user);
+    const where = calls.find((c) => c.method === 'where')!.args[0];
+    return where ? new PgDialect().sqlToQuery(where as SQL) : undefined;
+  }
+
+  it('gives a manager every issue', async () => {
+    expect(await whereFor({}, manager)).toBeUndefined();
+  });
+
+  it('gives an employee what they reported or are assigned to', async () => {
+    const where = await whereFor({}, employee);
+    expect(where?.sql).toMatch(/reported.+ = \$1 or .+assignee.+ = \$2/i);
+    expect(where?.params).toEqual([EMPLOYEE_ID, EMPLOYEE_ID]);
+  });
+
+  it.each(['reportedById', 'assigneeId'])(
+    'keeps the employee limit when filtering by %s',
+    async (field) => {
+      const where = await whereFor({ [field]: MANAGER_ID }, employee);
+      expect(where?.sql).toMatch(/ or .+ and /);
+      expect(where?.params).toEqual([EMPLOYEE_ID, EMPLOYEE_ID, MANAGER_ID]);
+    },
+  );
+});
+
 describe('IssuesService.findOne', () => {
+  it('shows the issue to its assignee', async () => {
+    const assigned = { ...openIssue, assigneeId: otherEmployee.id };
+    const { db } = scriptedDb([assigned]);
+    const service = await createService(db);
+
+    await expect(service.findOne(ISSUE_ID, otherEmployee)).resolves.toEqual(
+      assigned,
+    );
+  });
+
   it.each([
     ['the reporter', employee],
     ['a manager', manager],
@@ -189,6 +233,58 @@ describe('IssuesService.update', () => {
       new BadRequestException('Send at least one field to change'),
     );
     expect(db.select).not.toHaveBeenCalled();
+  });
+
+  it('lets a manager assign an active user', async () => {
+    const { db, calls } = scriptedDb(
+      [openIssue],
+      [{ isActive: true }],
+      [],
+      [openIssue],
+    );
+    const service = await createService(db);
+
+    await service.update(ISSUE_ID, { assigneeId: EMPLOYEE_ID }, manager);
+
+    expect(calls).toContainEqual({
+      method: 'set',
+      args: [{ assigneeId: EMPLOYEE_ID }],
+    });
+  });
+
+  it.each([
+    ['unknown', []],
+    ['inactive', [{ isActive: false }]],
+  ])('rejects an %s assignee', async (_, user) => {
+    const { db } = scriptedDb([openIssue], user);
+    const service = await createService(db);
+
+    await expect(
+      service.update(ISSUE_ID, { assigneeId: EMPLOYEE_ID }, manager),
+    ).rejects.toThrow(BadRequestException);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  it.each([EMPLOYEE_ID, null])(
+    'refuses an assignee change by an employee (%s)',
+    async (assigneeId) => {
+      const { db } = scriptedDb();
+      const service = await createService(db);
+
+      await expect(
+        service.update(ISSUE_ID, { assigneeId }, employee),
+      ).rejects.toThrow(ForbiddenException);
+    },
+  );
+
+  it('refuses edits by the assignee', async () => {
+    const { db } = scriptedDb([{ ...openIssue, assigneeId: otherEmployee.id }]);
+    const service = await createService(db);
+
+    await expect(
+      service.update(ISSUE_ID, { title: 'New title' }, otherEmployee),
+    ).rejects.toThrow(ForbiddenException);
+    expect(db.update).not.toHaveBeenCalled();
   });
 
   it('saves the logged-in manager as the resolver', async () => {

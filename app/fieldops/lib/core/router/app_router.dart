@@ -8,6 +8,7 @@ import 'package:fieldops/features/auth/register_screen.dart';
 import 'package:fieldops/features/deshboard/employee_home_screen.dart';
 import 'package:fieldops/features/deshboard/manager_deshboard_screen.dart';
 import 'package:fieldops/features/issues/issue_list_screen.dart';
+import 'package:fieldops/features/issues/report_issue_screen.dart';
 import 'package:fieldops/features/profile/profile_screen.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/task_details_screen.dart';
@@ -124,6 +125,13 @@ final _routes = <RouteBase>[
             name: RouteNames.employeeIssues,
             path: '/employee/issues',
             builder: (context, state) => const IssueListScreen(),
+            routes: [
+              GoRoute(
+                name: RouteNames.reportIssue,
+                path: 'new', // /employee/issues/new
+                builder: (context, state) => const ReportIssueScreen(),
+              ),
+            ],
           ),
         ],
       ),

@@ -40,6 +40,7 @@ export interface IssueListQuery {
   /** Comma list, e.g. `MEDIUM,HIGH`. */
   severity?: string;
   reportedById?: string;
+  assigneeId?: string;
   /** Case-insensitive match on title and description. */
   search?: string;
   /** `field:asc` or `field:desc`. Default `createdAt:desc`. */
@@ -56,8 +57,9 @@ const SORT_COLUMNS = {
 type SortField = keyof typeof SORT_COLUMNS;
 const SORT_FIELDS = Object.keys(SORT_COLUMNS) as SortField[];
 
-// An issue points at two users, so users is joined twice under different names.
+// An issue points at three users, so users is joined three times under different names.
 const reporter = alias(users, 'reporter');
+const assignee = alias(users, 'assignee');
 const resolver = alias(users, 'resolver');
 
 const issuesColumns = {
@@ -73,6 +75,8 @@ const issuesColumns = {
   taskId: issues.taskId,
   reportedById: issues.reportedById,
   reportedBy: { id: reporter.id, name: reporter.name },
+  assigneeId: issues.assigneeId,
+  assignee: { id: assignee.id, name: assignee.name },
   resolvedById: issues.resolvedById,
   resolvedBy: { id: resolver.id, name: resolver.name },
   resolvedAt: issues.resolvedAt,
@@ -105,7 +109,8 @@ export class IssuesService {
 
   /**
    * GET /issues with filters, search, sort and pagination. Managers see every
-   * issue; employees see only their own, whatever `reportedById` they send.
+   * issue; employees see only those they reported or are assigned to, and the
+   * filters narrow that down.
    */
   async findAll(
     query: IssueListQuery,
@@ -116,8 +121,8 @@ export class IssuesService {
     const status = parseEnumList('status', query.status, IssueStatus);
     const category = parseEnumList('category', query.category, IssueCategory);
     const severity = parseEnumList('severity', query.severity, IssueSeverity);
-    const reporterFilter = parseUuid('reportedById', query.reportedById);
-    const reportedById = user.role === Role.MANAGER ? reporterFilter : user.id;
+    const reportedById = parseUuid('reportedById', query.reportedById);
+    const assigneeId = parseUuid('assigneeId', query.assigneeId);
     const sort = parseSort(query.sort, SORT_FIELDS, {
       field: 'createdAt',
       direction: 'desc',
@@ -126,10 +131,15 @@ export class IssuesService {
 
     // and() skips undefined conditions, so a filter only applies when it was given.
     const where = and(
+      // Always applied for an employee, whatever filters they send.
+      user.role === Role.MANAGER
+        ? undefined
+        : or(eq(issues.reportedById, user.id), eq(issues.assigneeId, user.id)),
       status && inArray(issues.status, status),
       category && inArray(issues.category, category),
       severity && inArray(issues.severity, severity),
       reportedById ? eq(issues.reportedById, reportedById) : undefined,
+      assigneeId ? eq(issues.assigneeId, assigneeId) : undefined,
       search
         ? or(
             ilike(issues.title, `%${escapeLike(search)}%`),
@@ -145,6 +155,7 @@ export class IssuesService {
         .select(issuesColumns)
         .from(issues)
         .innerJoin(reporter, eq(issues.reportedById, reporter.id))
+        .leftJoin(assignee, eq(issues.assigneeId, assignee.id))
         .leftJoin(resolver, eq(issues.resolvedById, resolver.id))
         .where(where)
         // id breaks ties, so a row never shows up on two pages.
@@ -157,28 +168,38 @@ export class IssuesService {
     return paginated(data, total, page);
   }
 
-  /** GET /issues/:id. An employee may only open an issue they reported. */
+  /**
+   * GET /issues/:id. An employee may only open an issue they
+   * reported or are assigned to.
+   */
   async findOne(id: string, user: AuthUser): Promise<IssueListItem> {
     const [issue] = await this.db
       .select(issuesColumns)
       .from(issues)
       .innerJoin(reporter, eq(issues.reportedById, reporter.id))
-      // Left join: an unresolved issue has no resolver but must still be found.
+      // Left joins: an issue without an assignee or resolver must still be found.
+      .leftJoin(assignee, eq(issues.assigneeId, assignee.id))
       .leftJoin(resolver, eq(issues.resolvedById, resolver.id))
       .where(eq(issues.id, id))
       .limit(1);
 
     if (!issue) throw new NotFoundException(`Issue ${id} not found`);
-    if (user.role !== Role.MANAGER && issue.reportedById !== user.id) {
-      throw new ForbiddenException('You did not report this issue');
+    if (
+      user.role !== Role.MANAGER &&
+      issue.reportedById !== user.id &&
+      issue.assigneeId !== user.id
+    ) {
+      throw new ForbiddenException(
+        'You did not report this issue and are not assigned to it',
+      );
     }
     return issue;
   }
 
   /**
    * PATCH /issues/:id. Only the fields in the body change. An employee may only
-   * edit an issue they reported. Only a manager may change the status, and the
-   * one who resolves the issue is saved as the resolver.
+   * edit an issue they reported. Only a manager may change the status or the
+   * assignee, and the one who resolves the issue is saved as the resolver.
    */
   async update(
     id: string,
@@ -194,8 +215,16 @@ export class IssuesService {
     if (status && user.role !== Role.MANAGER) {
       throw new ForbiddenException('Only a manager can change the status');
     }
+    if (fields.assigneeId !== undefined && user.role !== Role.MANAGER) {
+      throw new ForbiddenException('Only a manager can change the assignee');
+    }
 
     const issue = await this.findOne(id, user);
+    // findOne also lets the assignee read the issue, but not edit it.
+    if (user.role !== Role.MANAGER && issue.reportedById !== user.id) {
+      throw new ForbiddenException('You did not report this issue');
+    }
+    if (fields.assigneeId) await this.checkAssignee(fields.assigneeId);
     if (fields.taskId) await this.checkTask(fields.taskId, issue.reportedById);
 
     // Coordinates are a pair: clearing one clears both.
@@ -233,6 +262,21 @@ export class IssuesService {
     const issue = await this.findOne(id, user);
     await this.db.delete(issues).where(eq(issues.id, id));
     return issue;
+  }
+
+  /** 400 unless `id` belongs to an active user (an employee or a manager). */
+  private async checkAssignee(id: string): Promise<void> {
+    const [user] = await this.db
+      .select({ isActive: users.isActive })
+      .from(users)
+      .where(eq(users.id, id))
+      .limit(1);
+
+    if (!user?.isActive) {
+      throw new BadRequestException(
+        'assigneeId must be the id of an active user',
+      );
+    }
   }
 
   /** 400 unless the task exists and is assigned to the reporter. */

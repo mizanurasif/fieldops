@@ -3,8 +3,17 @@ import 'package:fieldops/features/issues/domain/issue_severity.dart';
 import 'package:fieldops/features/issues/domain/issue_status.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Severity pill, e.g. a light red "High". Colours from the FieldOps UI
-/// design's issues inbox: LOW grey, MEDIUM orange, HIGH red.
+/// Severity colours from the FieldOps UI design, as (background, foreground):
+/// LOW grey, MEDIUM orange, HIGH red.
+extension IssueSeverityColors on IssueSeverity {
+  (Color, Color) get chipColors => switch (this) {
+    IssueSeverity.low => (const Color(0xFFEEEEEE), const Color(0xFF424242)),
+    IssueSeverity.medium => (const Color(0xFFFFF1E0), const Color(0xFFA84300)),
+    IssueSeverity.high => (const Color(0xFFFDECEC), const Color(0xFFB71C1C)),
+  };
+}
+
+/// Severity pill, e.g. a light red "High".
 class IssueSeverityChip extends StatelessWidget {
   const IssueSeverityChip({required this.severity, super.key});
 
@@ -12,14 +21,7 @@ class IssueSeverityChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (background, foreground) = switch (severity) {
-      IssueSeverity.low => (const Color(0xFFEEEEEE), const Color(0xFF424242)),
-      IssueSeverity.medium => (
-        const Color(0xFFFFF1E0),
-        const Color(0xFFA84300),
-      ),
-      IssueSeverity.high => (const Color(0xFFFDECEC), const Color(0xFFB71C1C)),
-    };
+    final (background, foreground) = severity.chipColors;
     return Pill(
       label: severity.label,
       background: background,

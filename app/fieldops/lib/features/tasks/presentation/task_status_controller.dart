@@ -4,6 +4,7 @@ import 'package:fieldops/features/deshboard/presentation/employee_dashboard_prov
 import 'package:fieldops/features/tasks/data/tasks_repository.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
+import 'package:fieldops/features/tasks/presentation/open_tasks_provider.dart';
 import 'package:fieldops/features/tasks/presentation/task_activity_provider.dart';
 import 'package:fieldops/features/tasks/presentation/tasks_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,7 @@ class TaskStatusController extends AsyncNotifier<void> {
       // These now show old data, so make them ask the server again.
       ref
         ..invalidate(tasksProvider)
+        ..invalidate(openTasksProvider)
         ..invalidate(taskActivityProvider(taskId))
         ..invalidate(employeeDashboardProvider);
       state = const AsyncData(null);

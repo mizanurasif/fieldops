@@ -40,6 +40,9 @@ class _FakeTasksRepository implements TasksRepository {
       [];
 
   @override
+  Future<List<Task>> getOpenTasks() async => [];
+
+  @override
   Future<List<TaskActivity>> getActivity(String taskId) async {
     activityCalls++;
     return activity;

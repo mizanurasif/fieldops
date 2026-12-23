@@ -45,10 +45,16 @@ export class Issue {
    */
   taskId: string | null;
   /**
-   * The User who reported the issue. Employees see only issues they reported.
+   * The User who reported the issue. Employees see only issues they reported
+   * or are assigned to.
    * @see User
    */
   reportedById: string;
+  /**
+   * The User who has to fix the issue. Null until a manager assigns someone.
+   * @see User
+   */
+  assigneeId: string | null;
   /**
    * The manager (User id) who resolved the issue. Null until status is RESOLVED.
    * @see User
@@ -63,9 +69,12 @@ export class Issue {
 
 /**
  * One item of GET /issues (inside `Paginated<IssueListItem>`): the issue
- * without createdAt and updatedAt, plus the names of its reporter and resolver. `resolvedBy` is null until the issue is resolved.
+ * without createdAt and updatedAt, plus the names of its
+ * reporter, assignee and resolver. `assignee` is null until someone is
+ * assigned, and `resolvedBy` until the issue is resolved.
  */
 export type IssueListItem = Omit<Issue, 'createdAt' | 'updatedAt'> & {
   reportedBy: { id: string; name: string };
+  assignee: { id: string; name: string } | null;
   resolvedBy: { id: string; name: string } | null;
 };

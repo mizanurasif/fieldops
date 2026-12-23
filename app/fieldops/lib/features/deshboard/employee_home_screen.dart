@@ -176,10 +176,9 @@ class _EmployeeHomeScreenState extends ConsumerState<EmployeeHomeScreen> {
           ),
         const SizedBox(height: 16),
 
-        // 4. Report an issue. Opens the Issues tab until the report form
-        // (/employee/issues/new) exists.
+        // 4. Report an issue. Opens the form in the Issues tab.
         FilledButton.icon(
-          onPressed: () => context.goNamed(RouteNames.employeeIssues),
+          onPressed: () => context.goNamed(RouteNames.reportIssue),
           icon: const Icon(Icons.report_problem_outlined),
           label: const Text('Report an issue'),
           style: FilledButton.styleFrom(

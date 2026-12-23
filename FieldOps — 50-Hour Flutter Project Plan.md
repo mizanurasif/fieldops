@@ -152,7 +152,7 @@ Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are U
 | `DeviceToken`  | id, userId, fcmToken (unique), platform, updatedAt                                                                                         | One row per phone; deleted on logout                       |
 | `Task`         | id, title, description, status, priority, dueAt, locationName, lat, lng, assigneeId, createdById, completedAt, reminded24hAt, reminded1hAt | Indexes on (assigneeId, status) and dueAt                  |
 | `TaskActivity` | id, taskId, userId, fromStatus, toStatus, note, lat, lng, createdAt                                                                        | Feeds the "recent activity" list and the check-in location |
-| `Issue`        | id, title, description, category, severity, status, lat, lng, address, taskId (optional), reportedById, resolvedById                       | Can link to a task or stand alone                          |
+| `Issue`        | id, title, description, category, severity, status, lat, lng, address, taskId (optional), reportedById, assigneeId (optional), resolvedById                       | Can link to a task or stand alone                          |
 | `Attachment`   | id, url, mimeType, sizeBytes, taskId or issueId, uploadedById                                                                              | Photos and files for tasks and issues                      |
 | `Notification` | id, userId, type, title, body, data (JSON), readAt, createdAt                                                                              | In-app inbox; mirrors every push sent                      |
 
@@ -185,7 +185,7 @@ Eight PostgreSQL tables and 24 REST endpoints cover every feature. All IDs are U
 | DELETE | `/tasks/:id`              | Manager  | Sets status to`CANCELLED` (soft delete)                                          |
 | PATCH  | `/tasks/:id/status`       | Assignee | Body: status, note, lat, lng; logs activity, notifies the manager                |
 | GET    | `/tasks/:id/activity`     | Any      | Status history timeline                                                          |
-| GET    | `/issues`                 | Any      | Managers see all; employees see their own                                        |
+| GET    | `/issues`                 | Any      | Managers see all; employees see those they reported or are assigned to                                        |
 | POST   | `/issues`                 | Any      | Report a problem; sends`ISSUE_REPORTED` to managers                              |
 | PATCH  | `/issues/:id/status`      | Manager  | Acknowledge or resolve; notifies the reporter                                    |
 | POST   | `/uploads`                | Any      | Multipart file with taskId or issueId; returns an attachment                     |

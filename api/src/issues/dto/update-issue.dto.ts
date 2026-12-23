@@ -4,7 +4,7 @@ import {
   PartialType,
   PickType,
 } from '@nestjs/mapped-types';
-import { IsIn, ValidateIf } from 'class-validator';
+import { IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
 import { IssueStatus } from '../entities/issue.entity.js';
 import { CreateIssueDto } from './create-issue.dto.js';
 
@@ -12,8 +12,9 @@ import { CreateIssueDto } from './create-issue.dto.js';
 const NEXT_STATUSES = [IssueStatus.ACKNOWLEDGED, IssueStatus.RESOLVED];
 
 /**
- * Body of PATCH /issues/:id: any create field, plus the status. Only the fields that are sent change.
- * Only a manager may send `status`. When it becomes RESOLVED, the server sets
+ * Body of PATCH /issues/:id: any create field, plus the status and the
+ * assignee. Only the fields that are sent change.
+ * Only a manager may send `status` or `assigneeId`. When it becomes RESOLVED, the server sets
  * resolvedAt and takes resolvedById from the logged-in user, never from the body.
  */
 export class UpdateIssueDto extends IntersectionType(
@@ -28,4 +29,9 @@ export class UpdateIssueDto extends IntersectionType(
   @ValidateIf((_, value) => value !== undefined)
   @IsIn(NEXT_STATUSES)
   status?: IssueStatus;
+
+  /** Who has to fix the issue: any active user. Null removes the assignee. */
+  @IsOptional()
+  @IsUUID()
+  assigneeId?: string | null;
 }

@@ -13,5 +13,6 @@ class RouteNames {
   static const deshboardEmployee = "Employee";
   static const employeeTasks = "employeeTasks";
   static const employeeIssues = "employeeIssues";
+  static const reportIssue = "reportIssue";
   static const employeeProfile = "employeeProfile";
 }

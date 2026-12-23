@@ -75,6 +75,12 @@ describe('demo issues', () => {
       expect(usersById.get(issue.reportedById)?.role).toBe(Role.EMPLOYEE);
       expect(issue.description.length).toBeGreaterThanOrEqual(10);
 
+      // Assigned to a real user, once a manager has looked at it.
+      expect(issue.assigneeId === null).toBe(issue.status === IssueStatus.OPEN);
+      if (issue.assigneeId !== null) {
+        expect(usersById.has(issue.assigneeId)).toBe(true);
+      }
+
       // Coordinates come as a pair: both set or both null.
       expect(issue.lat === null).toBe(issue.lng === null);
 

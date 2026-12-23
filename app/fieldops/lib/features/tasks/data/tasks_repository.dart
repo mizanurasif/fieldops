@@ -28,6 +28,25 @@ class TasksRepository {
     }
   }
 
+  /// Pending and in-progress tasks, soonest deadline first. The API sends
+  /// employees only their own.
+  Future<List<Task>> getOpenTasks() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/tasks',
+        queryParameters: {
+          'status': '${TaskStatus.pending.json},${TaskStatus.inProgress.json}',
+          'limit': 50, // The API's maximum.
+        },
+      );
+      return (response.data!['data'] as List)
+          .map((i) => Task.fromJson(i as Map<String, dynamic>))
+          .toList();
+    } on DioException catch (e) {
+      throw AppException.fromDio(e);
+    }
+  }
+
   /// The task's status history, newest first.
   Future<List<TaskActivity>> getActivity(String taskId) async {
     try {

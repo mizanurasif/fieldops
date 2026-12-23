@@ -32,6 +32,7 @@ const handwrittenIssues: Issue[] = [
     // Task 3: Repair street light (Rahim, IN_PROGRESS)
     taskId: demoId('b', 3),
     reportedById: E.rahim,
+    assigneeId: null,
     resolvedById: null,
     resolvedAt: null,
     createdAt: hoursFromNow(-0.5),
@@ -51,6 +52,7 @@ const handwrittenIssues: Issue[] = [
     // Task 4: Check generator fuel (Tom, IN_PROGRESS)
     taskId: demoId('b', 4),
     reportedById: E.tom,
+    assigneeId: E.rahim,
     resolvedById: null,
     resolvedAt: null,
     createdAt: hoursFromNow(-2.5),
@@ -70,6 +72,7 @@ const handwrittenIssues: Issue[] = [
     // Task 5: Fix leaking valve (Sara, overdue). Explains why it is late.
     taskId: demoId('b', 5),
     reportedById: E.sara,
+    assigneeId: E.tom,
     resolvedById: null,
     resolvedAt: null,
     createdAt: hoursFromNow(-8),
@@ -89,6 +92,7 @@ const handwrittenIssues: Issue[] = [
     // Task 1: Inspect water pump (Rahim, COMPLETED)
     taskId: demoId('b', 1),
     reportedById: E.rahim,
+    assigneeId: E.tom,
     resolvedById: DEMO_MANAGER_ID,
     resolvedAt: hoursFromNow(-49),
     createdAt: hoursFromNow(-51),
@@ -108,6 +112,7 @@ const handwrittenIssues: Issue[] = [
     // Task 9: Customer visit (Rahim). The manager then cancelled the task.
     taskId: demoId('b', 9),
     reportedById: E.rahim,
+    assigneeId: E.sara,
     resolvedById: DEMO_MANAGER_ID,
     resolvedAt: hoursFromNow(-20),
     createdAt: hoursFromNow(-22),
@@ -128,6 +133,7 @@ const handwrittenIssues: Issue[] = [
     // Standalone: spotted on the way, not part of a task.
     taskId: null,
     reportedById: E.lina,
+    assigneeId: null,
     resolvedById: null,
     resolvedAt: null,
     createdAt: hoursFromNow(-3),
@@ -147,6 +153,7 @@ const handwrittenIssues: Issue[] = [
     address: 'Greenfield Business Park, gate 2',
     taskId: null,
     reportedById: E.lina,
+    assigneeId: null,
     resolvedById: null,
     resolvedAt: null,
     createdAt: hoursFromNow(-4),

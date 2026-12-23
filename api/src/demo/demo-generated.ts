@@ -394,6 +394,7 @@ for (let i = 0; i < 90; i++) {
 // ─── Issues ─────────────────────────────────────────────────────────
 
 let issueNo = 100;
+const issueAssignees = [E.rahim, E.tom, E.sara, E.lina];
 
 /**
  * Adds one issue. ACKNOWLEDGED and RESOLVED issues were handled by the
@@ -424,6 +425,11 @@ function addIssue(
     address: place ? `${place.name}, London` : null,
     taskId,
     reportedById,
+    // Open issues are still waiting for a manager to assign someone.
+    assigneeId:
+      status === IssueStatus.OPEN
+        ? null
+        : issueAssignees[n % issueAssignees.length],
     resolvedById: status === IssueStatus.RESOLVED ? DEMO_MANAGER_ID : null,
     resolvedAt: status === IssueStatus.RESOLVED ? handledAt : null,
     createdAt,

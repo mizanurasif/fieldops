@@ -62,6 +62,20 @@ void main() {
       expect(issue.resolvedAt, isNull);
     });
 
+    test('reads the API answer: a reporter name, no created/updated dates', () {
+      final json = _minimalJson()
+        ..remove('createdAt')
+        ..remove('updatedAt')
+        ..['reportedBy'] = {'id': 'a2', 'name': 'Rahim'}
+        ..['assigneeId'] = 'a3'
+        ..['assignee'] = {'id': 'a3', 'name': 'Sara'};
+      final issue = Issue.fromJson(json);
+
+      expect(issue.reportedByName, 'Rahim');
+      expect(issue.assigneeName, 'Sara');
+      expect(issue.createdAt, isNull);
+    });
+
     test('accepts whole-number coordinates', () {
       final json = _minimalJson()..['lat'] = 51;
       expect(Issue.fromJson(json).lat, 51.0);
@@ -86,6 +100,7 @@ Map<String, dynamic> _minimalJson() => {
   'address': null,
   'taskId': null,
   'reportedById': 'a2',
+  'assigneeId': null,
   'resolvedById': null,
   'resolvedAt': null,
   'createdAt': '2026-12-14T06:00:00.000Z',

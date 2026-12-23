@@ -152,10 +152,15 @@ export const issues = pgTable(
     reportedById: uuid()
       .notNull()
       .references(() => users.id),
+    /** Who has to fix it. Null until a manager assigns someone. */
+    assigneeId: uuid().references(() => users.id),
     resolvedById: uuid().references(() => users.id),
     resolvedAt: utc(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index().on(t.reportedById, t.status)],
+  (t) => [
+    index().on(t.reportedById, t.status),
+    index().on(t.assigneeId, t.status),
+  ],
 );
