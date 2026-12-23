@@ -35,7 +35,7 @@ Everything is done except notifications and deadline reminders, which are ongoin
 | Report, view, assign and resolve issues | Done |
 | Team list and employee profiles | Done |
 | Photos and other attachments | Done |
-| GPS location and map | Done |
+| GPS location and map | Ongoing |
 | Notifications and deadline reminders | Ongoing |
 
 ## Tech stack
