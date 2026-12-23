@@ -4,6 +4,7 @@ import 'package:fieldops/core/network/dio_provider.dart';
 import 'package:fieldops/features/issues/domain/issue.dart';
 import 'package:fieldops/features/issues/domain/issue_category.dart';
 import 'package:fieldops/features/issues/domain/issue_severity.dart';
+import 'package:fieldops/features/issues/domain/issue_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class IssuesRepository {
@@ -29,6 +30,34 @@ class IssuesRepository {
       return (response.data!['data'] as List)
           .map((i) => Issue.fromJson(i as Map<String, dynamic>))
           .toList();
+    } on DioException catch (e) {
+      throw AppException.fromDio(e);
+    }
+  }
+
+  /// GET /issues/:id.
+  Future<Issue> getIssue(String id) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>('/issues/$id');
+      return Issue.fromJson(response.data!);
+    } on DioException catch (e) {
+      throw AppException.fromDio(e);
+    }
+  }
+
+  /// PATCH /issues/:id. Only what you pass changes. Managers may change both;
+  /// the assignee may only set the status to resolved.
+  Future<Issue> updateIssue(
+    String id, {
+    IssueStatus? status,
+    String? assigneeId,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/issues/$id',
+        data: {'status': ?status?.json, 'assigneeId': ?assigneeId},
+      );
+      return Issue.fromJson(response.data!);
     } on DioException catch (e) {
       throw AppException.fromDio(e);
     }

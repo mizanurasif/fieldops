@@ -7,6 +7,7 @@ import 'package:fieldops/features/auth/login_screen.dart';
 import 'package:fieldops/features/auth/register_screen.dart';
 import 'package:fieldops/features/deshboard/employee_home_screen.dart';
 import 'package:fieldops/features/deshboard/manager_deshboard_screen.dart';
+import 'package:fieldops/features/issues/issue_details_screen.dart';
 import 'package:fieldops/features/issues/issue_list_screen.dart';
 import 'package:fieldops/features/issues/report_issue_screen.dart';
 import 'package:fieldops/features/profile/profile_screen.dart';
@@ -131,6 +132,13 @@ final _routes = <RouteBase>[
                 path: 'new', // /employee/issues/new
                 builder: (context, state) => const ReportIssueScreen(),
               ),
+              // After 'new': routes are tried in order, and ':id' matches
+              // anything.
+              GoRoute(
+                path: ':id',
+                builder: (context, state) =>
+                    IssueDetailsScreen(issueId: state.pathParameters['id']!),
+              ),
             ],
           ),
         ],
@@ -176,6 +184,13 @@ final _routes = <RouteBase>[
             name: RouteNames.managerIssues,
             path: '/manager/issues',
             builder: (context, state) => const IssueListScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) =>
+                    IssueDetailsScreen(issueId: state.pathParameters['id']!),
+              ),
+            ],
           ),
         ],
       ),

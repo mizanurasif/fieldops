@@ -53,13 +53,14 @@ class _FakeApi implements HttpClientAdapter {
     return _json({'data': issues});
   }
 
-  ResponseBody _json(Object body, [int status = 200]) => ResponseBody.fromString(
-    jsonEncode(body),
-    status,
-    headers: {
-      Headers.contentTypeHeader: [Headers.jsonContentType],
-    },
-  );
+  ResponseBody _json(Object body, [int status = 200]) =>
+      ResponseBody.fromString(
+        jsonEncode(body),
+        status,
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType],
+        },
+      );
 
   @override
   void close({bool force = false}) {}

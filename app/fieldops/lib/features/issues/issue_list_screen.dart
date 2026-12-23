@@ -108,6 +108,11 @@ class _IssueListScreenState extends ConsumerState<IssueListScreen> {
             child: IssueCard(
               issue: issue,
               showReporter: issue.reportedById != myId,
+              // Relative to this tab: /employee/issues/:id or
+              // /manager/issues/:id.
+              onTap: () => context.push(
+                '${GoRouterState.of(context).matchedLocation}/${issue.id}',
+              ),
             ),
           ),
       ],

@@ -24,6 +24,7 @@ class Issue {
     this.assigneeId,
     this.assigneeName,
     required this.resolvedById,
+    this.resolvedByName,
     required this.resolvedAt,
     this.createdAt,
     this.updatedAt,
@@ -51,6 +52,8 @@ class Issue {
       assigneeName:
           (json['assignee'] as Map<String, dynamic>?)?['name'] as String?,
       resolvedById: json['resolvedById'] as String?,
+      resolvedByName:
+          (json['resolvedBy'] as Map<String, dynamic>?)?['name'] as String?,
       // Dates arrive as ISO 8601 strings in UTC, e.g. "2026-12-14T10:00:00.000Z".
       resolvedAt: _parseDate(json['resolvedAt'] as String?),
       createdAt: _parseDate(json['createdAt'] as String?),
@@ -64,7 +67,8 @@ class Issue {
   final IssueCategory category;
   final IssueSeverity severity;
 
-  /// Starts as open. Only a manager can change it.
+  /// Open → acknowledged → resolved. A manager changes it; the assignee may
+  /// only set resolved.
   final IssueStatus status;
 
   /// Where the reporter was (GPS) when reporting. Null if location permission
@@ -89,8 +93,10 @@ class Issue {
   final String? assigneeId;
   final String? assigneeName;
 
-  /// The manager (user id) who resolved it. Null until it is resolved.
+  /// Who resolved it (user id and name): a manager or the assignee. Null until
+  /// it is resolved.
   final String? resolvedById;
+  final String? resolvedByName;
 
   /// When it was resolved. Null until it is resolved.
   final DateTime? resolvedAt;
@@ -121,6 +127,8 @@ class Issue {
     if (assigneeName != null)
       'assignee': {'id': assigneeId, 'name': assigneeName},
     'resolvedById': resolvedById,
+    if (resolvedByName != null)
+      'resolvedBy': {'id': resolvedById, 'name': resolvedByName},
     'resolvedAt': resolvedAt?.toIso8601String(),
     'createdAt': createdAt?.toIso8601String(),
     'updatedAt': updatedAt?.toIso8601String(),

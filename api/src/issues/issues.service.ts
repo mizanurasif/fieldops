@@ -199,7 +199,8 @@ export class IssuesService {
   /**
    * PATCH /issues/:id. Only the fields in the body change. An employee may only
    * edit an issue they reported. Only a manager may change the status or the
-   * assignee, and the one who resolves the issue is saved as the resolver.
+   * assignee, except that the assignee may set RESOLVED. The one who resolves
+   * the issue is saved as the resolver.
    */
   async update(
     id: string,
@@ -212,17 +213,27 @@ export class IssuesService {
       throw new BadRequestException('Send at least one field to change');
     }
     const { status, lat, lng, ...fields } = updateIssueDto;
-    if (status && user.role !== Role.MANAGER) {
-      throw new ForbiddenException('Only a manager can change the status');
-    }
     if (fields.assigneeId !== undefined && user.role !== Role.MANAGER) {
       throw new ForbiddenException('Only a manager can change the assignee');
     }
 
     const issue = await this.findOne(id, user);
-    // findOne also lets the assignee read the issue, but not edit it.
-    if (user.role !== Role.MANAGER && issue.reportedById !== user.id) {
-      throw new ForbiddenException('You did not report this issue');
+    if (user.role !== Role.MANAGER) {
+      // The assignee may say "I fixed it", but not acknowledge the issue.
+      const mayResolve =
+        status === IssueStatus.RESOLVED && issue.assigneeId === user.id;
+      if (status && !mayResolve) {
+        throw new ForbiddenException(
+          'Only a manager can change the status, or the assignee to RESOLVED',
+        );
+      }
+      // findOne also lets the assignee read the issue, but not edit it.
+      const editsFields = Object.values({ lat, lng, ...fields }).some(
+        (value) => value !== undefined,
+      );
+      if (editsFields && issue.reportedById !== user.id) {
+        throw new ForbiddenException('You did not report this issue');
+      }
     }
     if (fields.assigneeId) await this.checkAssignee(fields.assigneeId);
     if (fields.taskId) await this.checkTask(fields.taskId, issue.reportedById);

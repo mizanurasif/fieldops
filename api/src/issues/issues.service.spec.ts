@@ -338,12 +338,48 @@ describe('IssuesService.update', () => {
   });
 
   it('refuses a status change by an employee', async () => {
-    const { db } = scriptedDb();
+    const { db } = scriptedDb([openIssue]);
     const service = await createService(db);
 
     await expect(
       service.update(ISSUE_ID, { status: IssueStatus.RESOLVED }, employee),
     ).rejects.toThrow(ForbiddenException);
+    expect(db.update).not.toHaveBeenCalled();
+  });
+
+  it('lets the assignee resolve the issue', async () => {
+    const assigned = { ...openIssue, assigneeId: otherEmployee.id };
+    const { db, calls } = scriptedDb([assigned], [], [assigned]);
+    const service = await createService(db);
+
+    await service.update(
+      ISSUE_ID,
+      { status: IssueStatus.RESOLVED },
+      otherEmployee,
+    );
+
+    expect(calls).toContainEqual({
+      method: 'set',
+      args: [
+        {
+          status: IssueStatus.RESOLVED,
+          resolvedById: otherEmployee.id,
+          resolvedAt: expect.any(Date),
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['acknowledge', { status: IssueStatus.ACKNOWLEDGED }],
+    ['resolve and edit', { status: IssueStatus.RESOLVED, title: 'New title' }],
+  ])('refuses to let the assignee %s', async (_, body) => {
+    const { db } = scriptedDb([{ ...openIssue, assigneeId: otherEmployee.id }]);
+    const service = await createService(db);
+
+    await expect(service.update(ISSUE_ID, body, otherEmployee)).rejects.toThrow(
+      ForbiddenException,
+    );
     expect(db.update).not.toHaveBeenCalled();
   });
 

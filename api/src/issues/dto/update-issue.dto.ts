@@ -14,8 +14,9 @@ const NEXT_STATUSES = [IssueStatus.ACKNOWLEDGED, IssueStatus.RESOLVED];
 /**
  * Body of PATCH /issues/:id: any create field, plus the status and the
  * assignee. Only the fields that are sent change.
- * Only a manager may send `status` or `assigneeId`. When it becomes RESOLVED, the server sets
- * resolvedAt and takes resolvedById from the logged-in user, never from the body.
+ * Only a manager may send `status` or `assigneeId`, except that the assignee
+ * may send RESOLVED. When it becomes RESOLVED, the server sets resolvedAt and
+ * takes resolvedById from the logged-in user, never from the body.
  */
 export class UpdateIssueDto extends IntersectionType(
   // skipNullProperties: false = a field may be left out, but a required one

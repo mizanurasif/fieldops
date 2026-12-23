@@ -49,9 +49,8 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
         );
     // On failure the form stays open and shows the error.
     if (!saved || !mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Issue reported')));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text('Issue reported')));
     context.goNamed(RouteNames.employeeIssues);
   }
 
