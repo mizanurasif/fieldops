@@ -18,10 +18,13 @@ import {
   type Paginated,
 } from '../common/pagination.js';
 import type { Database } from '../db/database.js';
-import { tasks, users } from '../db/schema.js';
+import { taskActivities, tasks, users } from '../db/schema.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
+import { UpdateTaskStatusDto } from './dto/update-task-status.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
+import type { TaskActivityItem } from './entities/task-activity.entity.js';
 import {
+  ACTIVE_STATUSES,
   Priority,
   TaskStatus,
   type TaskListItem,
@@ -221,6 +224,83 @@ export class TasksService {
 
     if (!cancelled) throw new NotFoundException(`Task ${id} not found`);
     return this.findOne(id, user);
+  }
+
+  /**
+   * PATCH /tasks/:id/status. Only the assignee may change it. Changes the
+   * status and logs a TaskActivity row in one transaction, so the history
+   * never misses a change. Sending the current status again is allowed with a
+   * note, so one status can have many notes. Answers with the updated task.
+   */
+  async updateStatus(
+    id: UUID,
+    dto: UpdateTaskStatusDto,
+    user: AuthUser,
+  ): Promise<TaskListItem> {
+    const task = await this.findOne(id, user);
+    if (task.assigneeId !== user.id) {
+      throw new ForbiddenException('Only the assignee can change the status');
+    }
+    if (!ACTIVE_STATUSES.includes(task.status)) {
+      throw new BadRequestException(`A ${task.status} task can't change`);
+    }
+    if (dto.status === TaskStatus.CANCELLED) {
+      throw new BadRequestException('Only a manager can cancel a task');
+    }
+    const note = dto.note?.trim() || null;
+    if (dto.status === task.status && !note) {
+      throw new BadRequestException('Add a note or choose a different status');
+    }
+
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(tasks)
+        .set({
+          status: dto.status,
+          completedAt: dto.status === TaskStatus.COMPLETED ? new Date() : null,
+        })
+        .where(eq(tasks.id, id));
+
+      await tx.insert(taskActivities).values({
+        taskId: id,
+        userId: user.id,
+        fromStatus: task.status,
+        toStatus: dto.status,
+        note,
+        lat: dto.lat ?? null,
+        lng: dto.lng ?? null,
+      });
+    });
+
+    return this.findOne(id, user);
+  }
+
+  /**
+   * GET /tasks/:id/activity. The task's status history, newest first.
+   * findOne() does the 404 and the "not your task" 403.
+   */
+  async findActivity(id: UUID, user: AuthUser): Promise<TaskActivityItem[]> {
+    await this.findOne(id, user);
+
+    return this.db
+      .select({
+        id: taskActivities.id,
+        taskId: taskActivities.taskId,
+        userId: taskActivities.userId,
+        fromStatus: taskActivities.fromStatus,
+        toStatus: taskActivities.toStatus,
+        note: taskActivities.note,
+        lat: taskActivities.lat,
+        lng: taskActivities.lng,
+        createdAt: taskActivities.createdAt,
+        user: { id: users.id, name: users.name },
+        task: { id: tasks.id, title: tasks.title },
+      })
+      .from(taskActivities)
+      .innerJoin(users, eq(taskActivities.userId, users.id))
+      .innerJoin(tasks, eq(taskActivities.taskId, tasks.id))
+      .where(eq(taskActivities.taskId, id))
+      .orderBy(desc(taskActivities.createdAt), asc(taskActivities.id));
   }
 
   /** 400 unless `id` belongs to an active employee. */

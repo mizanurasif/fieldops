@@ -9,6 +9,8 @@ import 'package:fieldops/features/deshboard/employee_home_screen.dart';
 import 'package:fieldops/features/deshboard/manager_deshboard_screen.dart';
 import 'package:fieldops/features/issues/issue_list_screen.dart';
 import 'package:fieldops/features/profile/profile_screen.dart';
+import 'package:fieldops/features/tasks/domain/task.dart';
+import 'package:fieldops/features/tasks/task_details_screen.dart';
 import 'package:fieldops/features/tasks/task_list_screen.dart';
 import 'package:fieldops/features/team/team_screen.dart';
 import 'package:flutter/foundation.dart';
@@ -103,6 +105,16 @@ final _routes = <RouteBase>[
             name: RouteNames.employeeTasks,
             path: '/employee/tasks',
             builder: (context, state) => const TaskListScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) {
+                  final taskId = state.pathParameters['id']!;
+                  final task = state.extra as Task;
+                  return TaskDetailsScreen(taskId: taskId, task: task);
+                },
+              ),
+            ],
           ),
         ],
       ),

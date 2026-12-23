@@ -7,6 +7,7 @@ import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fieldops/features/tasks/presentation/task_filter_status.dart';
 import 'package:fieldops/features/tasks/presentation/tasks_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TaskListScreen extends ConsumerStatefulWidget {
@@ -129,7 +130,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                           Center(child: Text('No tasks found')),
                         ],
                       )
-                    : _buildList(tasks),
+                    : _buildList(tasks, context),
               ),
             ),
           ),
@@ -139,7 +140,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   }
 }
 
-Widget _buildList(List<Task> tasks) {
+Widget _buildList(List<Task> tasks, BuildContext context) {
   return ListView(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     children: [
@@ -153,6 +154,9 @@ Widget _buildList(List<Task> tasks) {
             priority: task.priority,
             status: task.status,
             isOverdue: task.isOverdue,
+            onTap: () {
+              context.push('/employee/tasks/${task.id}', extra: task);
+            },
           ),
         ),
     ],

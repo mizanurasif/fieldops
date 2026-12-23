@@ -84,6 +84,8 @@ function scriptedDb(...results: unknown[][]) {
     insert: start('insert'),
     update: start('update'),
     delete: start('delete'),
+    // Runs the callback on the same fake, so its queries use `results` too.
+    transaction: (run: (tx: unknown) => Promise<unknown>) => run(db),
   };
   return { db, calls };
 }
@@ -271,6 +273,53 @@ describe('TasksService.update', () => {
       service.update(TASK_ID, { title: 'New title' }, manager),
     ).rejects.toThrow(new NotFoundException(`Task ${TASK_ID} not found`));
   });
+});
+
+describe('TasksService.updateStatus', () => {
+  const pendingTask = { ...taskRow, status: TaskStatus.PENDING };
+
+  it('logs a new activity for a note on the same status', async () => {
+    const { db, calls } = scriptedDb([pendingTask], [], [], [pendingTask]);
+    const service = await createService(db);
+
+    await service.updateStatus(
+      TASK_ID,
+      { status: TaskStatus.PENDING, note: ' Waiting for parts ' },
+      employee,
+    );
+
+    expect(calls).toContainEqual({
+      method: 'values',
+      args: [
+        {
+          taskId: TASK_ID,
+          userId: EMPLOYEE_ID,
+          fromStatus: TaskStatus.PENDING,
+          toStatus: TaskStatus.PENDING,
+          note: 'Waiting for parts',
+          lat: null,
+          lng: null,
+        },
+      ],
+    });
+  });
+
+  it.each([undefined, '   '])(
+    'rejects the same status without a note (%j)',
+    async (note) => {
+      const { db } = scriptedDb([pendingTask]);
+      const service = await createService(db);
+
+      await expect(
+        service.updateStatus(
+          TASK_ID,
+          { status: TaskStatus.PENDING, note },
+          employee,
+        ),
+      ).rejects.toThrow(BadRequestException);
+      expect(db.insert).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('TasksService.remove', () => {
