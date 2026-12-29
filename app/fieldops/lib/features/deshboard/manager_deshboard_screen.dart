@@ -78,11 +78,7 @@ class _ManageDeshboardScreenState extends ConsumerState<ManageDeshboardScreen> {
           (task) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             child: DeadlineTaskCard(
-              title: task.title,
-              employeeName: task.assigneeName,
-              due: _formatDue(task.dueAt),
-              priority: task.priority,
-              isOverdue: task.isOverdue,
+              task: task,
             ),
           ),
         ),
@@ -90,12 +86,6 @@ class _ManageDeshboardScreenState extends ConsumerState<ManageDeshboardScreen> {
     );
   }
 
-  String _formatDue(DateTime d) {
-    final time = TimeOfDay.fromDateTime(d).format(context);
-    final now = DateTime.now();
-    final isToday = d.year == now.year && d.month == now.month && d.day == now.day;
-    return isToday ? 'Today $time' : '${d.day}/${d.month} $time';
-  }
 }
 
 class _SectionHeader extends StatelessWidget {

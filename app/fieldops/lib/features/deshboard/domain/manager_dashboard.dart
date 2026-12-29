@@ -1,4 +1,5 @@
 import 'package:fieldops/features/tasks/domain/priority.dart';
+import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
 
 /// The answer of GET /dashboard/manager.
@@ -26,7 +27,7 @@ class ManagerDashboard {
       completedLast7Days: json['completedLast7Days'] as int,
       openIssueCount: json['openIssueCount'] as int,
       needsAttention: (json['needsAttention'] as List)
-          .map((e) => AttentionTask.fromJson(e as Map<String, dynamic>))
+          .map((e) => Task.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
@@ -36,7 +37,7 @@ class ManagerDashboard {
   final int overdueCount;
   final int completedLast7Days;
   final int openIssueCount;
-  final List<AttentionTask> needsAttention;
+  final List<Task> needsAttention;
 }
 
 /// The fields of a task that the "Needs attention" card shows.

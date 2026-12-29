@@ -1,6 +1,9 @@
 import 'package:fieldops/core/widgets/task_chips.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../features/tasks/domain/task.dart';
 
 /// One task in a list, as in the FieldOps UI design's "My tasks" screen:
 /// a priority-coloured left edge, title + priority chip, location and due
@@ -9,26 +12,8 @@ import 'package:material_ui/material_ui.dart';
 /// Takes plain fields for now. Once the Task model exists, the list screens
 /// pass its fields in.
 class DeadlineTaskCard extends StatelessWidget {
-  const DeadlineTaskCard({
-    required this.title,
-    required this.employeeName,
-    required this.due,
-    required this.priority,
-    this.isOverdue = false,
-    this.onTap,
-    super.key,
-  });
-
-  final String title;
-  final String employeeName;
-
-  /// Already formatted, e.g. "Today 9:00 AM".
-  final String due;
-  final Priority priority;
-  final bool isOverdue;
-
-  /// Opens the task detail screen.
-  final VoidCallback? onTap;
+  const DeadlineTaskCard({required this.task, super.key});
+  final Task task;
 
   @override
   Widget build(BuildContext context) {
@@ -40,14 +25,16 @@ class DeadlineTaskCard extends StatelessWidget {
       // Clips the coloured edge and the tap ripple to the rounded corners.
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: () {
+          context.push('/manager/tasks/${task.id}', extra: task);
+        },
         // IntrinsicHeight lets the 4 px edge stretch to the card's height.
         child: IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Container(width: 4, color: priority.color),
+              Container(width: 4, color: task.priority.color),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -62,7 +49,7 @@ class DeadlineTaskCard extends StatelessWidget {
                         children: [
                           Expanded(
                             child: Text(
-                              title,
+                              task.title,
                               style: const TextStyle(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
@@ -79,7 +66,7 @@ class DeadlineTaskCard extends StatelessWidget {
                         children: [
                           Flexible(
                             child: Text(
-                              employeeName,
+                              task.assigneeName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: metaStyle,
@@ -88,7 +75,7 @@ class DeadlineTaskCard extends StatelessWidget {
                           Text(' · ', style: metaStyle),
                           Flexible(
                             child: Text(
-                              due,
+                              _formatDue(task.dueAt, context),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: metaStyle,
@@ -101,7 +88,7 @@ class DeadlineTaskCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (isOverdue)
+              if (task.isOverdue)
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
@@ -114,5 +101,13 @@ class DeadlineTaskCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _formatDue(DateTime d, BuildContext context) {
+    final time = TimeOfDay.fromDateTime(d).format(context);
+    final now = DateTime.now();
+    final isToday =
+        d.year == now.year && d.month == now.month && d.day == now.day;
+    return isToday ? 'Today $time' : '${d.day}/${d.month} $time';
   }
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fieldops/core/widgets/app_bar/employee_app_bar.dart';
 import 'package:fieldops/core/widgets/task_card.dart';
+import 'package:fieldops/features/auth/auth_controller.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fieldops/features/tasks/presentation/task_filter_status.dart';
@@ -54,6 +55,8 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
     final colors = Theme.of(context).colorScheme;
     final tasks = ref.watch(tasksProvider);
     final selectedStatus = ref.watch(taskFilterProvider).status;
+    final user = ref.watch(authControllerProvider).value;
+    bool isManager = user?.isManager ?? false;
 
     return Scaffold(
       backgroundColor: colors.surface,
@@ -130,7 +133,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
                           Center(child: Text('No tasks found')),
                         ],
                       )
-                    : _buildList(tasks, context),
+                    : _buildList(tasks, isManager, context),
               ),
             ),
           ),
@@ -140,7 +143,7 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
   }
 }
 
-Widget _buildList(List<Task> tasks, BuildContext context) {
+Widget _buildList(List<Task> tasks, bool isManager, BuildContext context) {
   return ListView(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     children: [
@@ -155,7 +158,9 @@ Widget _buildList(List<Task> tasks, BuildContext context) {
             status: task.status,
             isOverdue: task.isOverdue,
             onTap: () {
-              context.push('/employee/tasks/${task.id}', extra: task);
+              isManager
+                  ? context.push('/manager/tasks/${task.id}', extra: task)
+                  : context.push('/employee/tasks/${task.id}', extra: task);
             },
           ),
         ),

@@ -175,6 +175,16 @@ final _routes = <RouteBase>[
             name: RouteNames.managerTasks,
             path: '/manager/tasks',
             builder: (context, state) => const TaskListScreen(),
+            routes: [
+              GoRoute(
+                path: ':id',
+                builder: (context, state) {
+                  final taskId = state.pathParameters['id']!;
+                  final task = state.extra as Task;
+                  return TaskDetailsScreen(taskId: taskId, task: task);
+                },
+              ),
+            ]
           ),
         ],
       ),
