@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ManagerAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -24,7 +25,7 @@ class ManagerAppBar extends StatelessWidget implements PreferredSizeWidget {
             ],
           ),
         ),
-        IconButton(onPressed: () => {}, icon: Icon(Icons.add)),
+        IconButton(onPressed: () => {context.push('/manager/tasks/new')}, icon: Icon(Icons.add)),
         IconButton(
           onPressed: () => {},
           icon: Icon(Icons.notifications_outlined),

@@ -40,6 +40,18 @@ class _FakeTasksRepository implements TasksRepository {
       [];
 
   @override
+  Future<Task> createTask({
+    required String title,
+    required String description,
+    required Priority priority,
+    required String locationName,
+    required DateTime dueAt,
+    required String assigneeId,
+    double? lat,
+    double? lng,
+  }) async => _task(TaskStatus.pending);
+
+  @override
   Future<List<Task>> getOpenTasks() async => [];
 
   @override

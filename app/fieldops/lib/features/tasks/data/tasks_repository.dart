@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/network/dio_provider.dart';
+import 'package:fieldops/features/tasks/domain/priority.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_activity.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
@@ -10,11 +11,15 @@ class TasksRepository {
   TasksRepository(this._dio);
   final Dio _dio;
 
+  /// The 50 newest tasks, so one that was just created is at the top.
+  // TODO(tasks): load more pages while scrolling.
   Future<List<Task>> getTasks({TaskStatus? status, String search = ''}) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '/tasks',
         queryParameters: {
+          'limit': 50, // The API's maximum.
+          'sort': 'createdAt:desc',
           if (status != null) 'status': status.json,
           if (search.isNotEmpty) 'search': search,
         },
@@ -23,6 +28,38 @@ class TasksRepository {
           .map((i) => Task.fromJson(i as Map<String, dynamic>))
           .toList();
       return tasks;
+    } on DioException catch (e) {
+      throw AppException.fromDio(e);
+    }
+  }
+
+  /// Creates a task and returns it. Managers only. Send [lat] and [lng]
+  /// together or not at all.
+  Future<Task> createTask({
+    required String title,
+    required String description,
+    required Priority priority,
+    required String locationName,
+    required DateTime dueAt,
+    required String assigneeId,
+    double? lat,
+    double? lng,
+  }) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/tasks',
+        data: {
+          'title': title,
+          'description': description,
+          'priority': priority.json,
+          'dueAt': dueAt.toUtc().toIso8601String(),
+          'locationName': locationName,
+          'lat': lat,
+          'lng': lng,
+          'assigneeId': assigneeId,
+        },
+      );
+      return Task.fromJson(response.data!);
     } on DioException catch (e) {
       throw AppException.fromDio(e);
     }

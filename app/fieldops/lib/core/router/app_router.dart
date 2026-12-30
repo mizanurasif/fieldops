@@ -12,6 +12,7 @@ import 'package:fieldops/features/issues/issue_list_screen.dart';
 import 'package:fieldops/features/issues/report_issue_screen.dart';
 import 'package:fieldops/features/profile/profile_screen.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
+import 'package:fieldops/features/tasks/task_add_screen.dart';
 import 'package:fieldops/features/tasks/task_details_screen.dart';
 import 'package:fieldops/features/tasks/task_list_screen.dart';
 import 'package:fieldops/features/team/team_screen.dart';
@@ -177,6 +178,11 @@ final _routes = <RouteBase>[
             builder: (context, state) => const TaskListScreen(),
             routes: [
               GoRoute(
+                name: RouteNames.managerAddTask,
+                path: 'new', // /manager/tasks/new
+                builder: (context, state) => const TaskAddScreen(),
+              ),
+              GoRoute(
                 path: ':id',
                 builder: (context, state) {
                   final taskId = state.pathParameters['id']!;
@@ -184,7 +190,7 @@ final _routes = <RouteBase>[
                   return TaskDetailsScreen(taskId: taskId, task: task);
                 },
               ),
-            ]
+            ],
           ),
         ],
       ),

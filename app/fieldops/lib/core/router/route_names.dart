@@ -8,6 +8,7 @@ class RouteNames {
   static const managerTasks = "managerTasks";
   static const managerIssues = "managerIssues";
   static const managerTeam = "managerTeam";
+  static const managerAddTask="managerAddTask";
 
   // Employee tabs
   static const deshboardEmployee = "Employee";
