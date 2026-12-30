@@ -72,6 +72,7 @@ class _FakeApi implements HttpClientAdapter {
     if (options.path.endsWith('/activity')) return _json(<Object>[]);
     return _json({
       'data': [task],
+      'meta': {'page': 1, 'limit': 20, 'total': 1, 'totalPages': 1},
     });
   }
 

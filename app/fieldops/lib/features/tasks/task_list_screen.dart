@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/widgets/app_bar/employee_app_bar.dart';
 import 'package:fieldops/core/widgets/task_card.dart';
 import 'package:fieldops/features/auth/auth_controller.dart';
@@ -9,6 +10,7 @@ import 'package:fieldops/features/tasks/presentation/task_filter_status.dart';
 import 'package:fieldops/features/tasks/presentation/tasks_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:material_ui/material_ui.dart';
 
 class TaskListScreen extends ConsumerStatefulWidget {
@@ -109,46 +111,28 @@ class _TaskListScreenState extends ConsumerState<TaskListScreen> {
             ),
           ),
           Expanded(
-            child: tasks.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(error.toString()),
-                    TextButton(
-                      onPressed: () => ref.invalidate(tasksProvider),
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-              data: (tasks) => RefreshIndicator(
-                onRefresh: () => ref.refresh(tasksProvider.future),
-                child: tasks.isEmpty
-                    ? ListView(
-                        // A ListView, so pull-to-refresh still works when empty.
-                        children: const [
-                          SizedBox(height: 80),
-                          Center(child: Text('No tasks found')),
-                        ],
-                      )
-                    : _buildList(tasks, isManager, context),
-              ),
+            child: RefreshIndicator(
+              // Throws all pages away; the list then asks for page 1 again.
+              onRefresh: () async => ref.invalidate(tasksProvider),
+              child: _buildList(tasks, isManager),
             ),
           ),
         ],
       ),
     );
   }
-}
 
-Widget _buildList(List<Task> tasks, bool isManager, BuildContext context) {
-  return ListView(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    children: [
-      for (final task in tasks)
-        Padding(
+  /// A ListView.builder that also calls [TasksNotifier.fetchNextPage] when the
+  /// user gets near the end, and shows the right widget for each state.
+  Widget _buildList(PagingState<int, Task> tasks, bool isManager) {
+    final fetchNextPage = ref.read(tasksProvider.notifier).fetchNextPage;
+
+    return PagedListView<int, Task>(
+      state: tasks,
+      fetchNextPage: fetchNextPage,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      builderDelegate: PagedChildBuilderDelegate(
+        itemBuilder: (context, task, index) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: TaskCard(
             title: task.title,
@@ -164,6 +148,46 @@ Widget _buildList(List<Task> tasks, bool isManager, BuildContext context) {
             },
           ),
         ),
-    ],
-  );
+        // Page 1 failed: there is nothing else to show.
+        firstPageErrorIndicatorBuilder: (context, error) =>
+            _LoadError(error: error, onRetry: fetchNextPage),
+        // A later page failed: shown below the tasks that did load.
+        newPageErrorIndicatorBuilder: (context, error) =>
+            _LoadError(error: error, onRetry: fetchNextPage),
+        noItemsFoundIndicatorBuilder: (context) =>
+            const Center(child: Text('No tasks found')),
+        noMoreItemsIndicatorBuilder: (context) => const Padding(
+          padding: EdgeInsets.all(16),
+          child: Center(child: Text('No more tasks')),
+        ),
+      ),
+    );
+  }
+}
+
+/// The error message with a Retry button.
+class _LoadError extends StatelessWidget {
+  const _LoadError({required this.error, required this.onRetry});
+
+  final Object error;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = this.error;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            error is AppException
+                ? error.message
+                : 'Something went wrong. Please try again.',
+            textAlign: TextAlign.center,
+          ),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
 }

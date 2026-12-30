@@ -1,4 +1,5 @@
 import 'package:fieldops/core/network/app_exception.dart';
+import 'package:fieldops/core/network/paginated.dart';
 import 'package:fieldops/core/widgets/task_chips.dart';
 import 'package:fieldops/features/tasks/data/tasks_repository.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
@@ -36,8 +37,17 @@ class _FakeTasksRepository implements TasksRepository {
   List<TaskActivity> activity = [];
 
   @override
-  Future<List<Task>> getTasks({TaskStatus? status, String search = ''}) async =>
-      [];
+  Future<Paginated<Task>> getTasks({
+    required int page,
+    TaskStatus? status,
+    String search = '',
+  }) async => Paginated(
+    data: const [],
+    page: page,
+    limit: 20,
+    total: 0,
+    totalPages: 0,
+  );
 
   @override
   Future<Task> createTask({

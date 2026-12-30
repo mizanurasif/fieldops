@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/network/dio_provider.dart';
+import 'package:fieldops/core/network/paginated.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_activity.dart';
@@ -11,23 +12,25 @@ class TasksRepository {
   TasksRepository(this._dio);
   final Dio _dio;
 
-  /// The 50 newest tasks, so one that was just created is at the top.
-  // TODO(tasks): load more pages while scrolling.
-  Future<List<Task>> getTasks({TaskStatus? status, String search = ''}) async {
+  /// One page of 20 tasks. Newest first, so one that was just created is at
+  /// the top of page 1.
+  Future<Paginated<Task>> getTasks({
+    required int page,
+    TaskStatus? status,
+    String search = '',
+  }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
         '/tasks',
         queryParameters: {
-          'limit': 50, // The API's maximum.
+          'page': page,
+          'limit': 20,
           'sort': 'createdAt:desc',
           if (status != null) 'status': status.json,
           if (search.isNotEmpty) 'search': search,
         },
       );
-      List<Task> tasks = (response.data!['data'] as List)
-          .map((i) => Task.fromJson(i as Map<String, dynamic>))
-          .toList();
-      return tasks;
+      return Paginated.fromJson(response.data!, Task.fromJson);
     } on DioException catch (e) {
       throw AppException.fromDio(e);
     }
