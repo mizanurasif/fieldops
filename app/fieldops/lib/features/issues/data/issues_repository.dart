@@ -45,17 +45,29 @@ class IssuesRepository {
     }
   }
 
-  /// PATCH /issues/:id. Only what you pass changes. Managers may change both;
-  /// the assignee may only set the status to resolved.
+  /// PATCH /issues/:id. Only what you pass changes. Managers may change
+  /// everything, the reporter everything except [status] and [assigneeId],
+  /// and the assignee may only set the status to resolved.
   Future<Issue> updateIssue(
     String id, {
+    String? title,
+    String? description,
+    IssueCategory? category,
+    IssueSeverity? severity,
     IssueStatus? status,
     String? assigneeId,
   }) async {
     try {
       final response = await _dio.patch<Map<String, dynamic>>(
         '/issues/$id',
-        data: {'status': ?status?.json, 'assigneeId': ?assigneeId},
+        data: {
+          'title': ?title, // Each one is left out when null.
+          'description': ?description,
+          'category': ?category?.json,
+          'severity': ?severity?.json,
+          'status': ?status?.json,
+          'assigneeId': ?assigneeId,
+        },
       );
       return Issue.fromJson(response.data!);
     } on DioException catch (e) {

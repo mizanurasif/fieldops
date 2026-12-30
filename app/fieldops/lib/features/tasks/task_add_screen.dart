@@ -1,16 +1,23 @@
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/coming_soon_box.dart';
+import 'package:fieldops/features/auth/domain/user.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
+import 'package:fieldops/features/tasks/domain/task.dart';
+import 'package:fieldops/features/tasks/presentation/task_edit_controller.dart';
 import 'package:fieldops/features/tasks/presentation/tasks_creation_provider.dart';
 import 'package:fieldops/features/team/presentation/active_employees_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The form a manager fills in to create a task and assign it to someone.
+/// The form a manager fills in to create a task and assign it to someone, or
+/// to edit [task] when there is one.
 class TaskAddScreen extends ConsumerStatefulWidget {
-  const TaskAddScreen({super.key});
+  const TaskAddScreen({this.task, super.key});
+
+  /// The task to edit. Null means "create a new one".
+  final Task? task;
 
   @override
   ConsumerState<TaskAddScreen> createState() => _TaskAddScreenState();
@@ -31,6 +38,28 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
   String? _assigneeId;
 
   @override
+  void initState() {
+    super.initState();
+    final task = widget.task;
+    if (task == null) return;
+    // Editing: start with the task's current values.
+    _titleController.text = task.title;
+    _descriptionController.text = task.description ?? '';
+    _locationController.text = task.locationName ?? '';
+    _priority = task.priority;
+    _dueAt = task.dueAt;
+    _assigneeId = task.assigneeId;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Not in initState: formatting a date needs the app's language, which
+    // can't be read from the context there yet.
+    if (_dueController.text.isEmpty) _showDeadline();
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
@@ -42,11 +71,20 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
   /// Asks for the date, then the time. Closing either one changes nothing.
   Future<void> _pickDeadline() async {
     final now = DateTime.now();
+    final current = _dueAt;
+    var initialDate = DateTime(now.year + 1);
+    var lastDate = DateTime(now.year + 2);
+    if (current != null) {
+      // Opens on the chosen date, or on today if that has passed. The picker
+      // crashes when initialDate is outside firstDate..lastDate.
+      initialDate = current.isBefore(now) ? now : current;
+      if (current.isAfter(lastDate)) lastDate = current;
+    }
     final date = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year + 1),
+      initialDate: initialDate,
       firstDate: now,
-      lastDate: DateTime(now.year + 2),
+      lastDate: lastDate,
     );
     if (date == null || !mounted) return;
 
@@ -56,16 +94,52 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
     );
     if (time == null || !mounted) return;
 
-    final loc = MaterialLocalizations.of(context);
     _dueAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    _showDeadline();
+  }
+
+  /// Writes [_dueAt] into the Deadline field.
+  void _showDeadline() {
+    final dueAt = _dueAt;
+    if (dueAt == null) return;
+    final loc = MaterialLocalizations.of(context);
     _dueController.text =
-        '${loc.formatMediumDate(date)} · ${loc.formatTimeOfDay(time)}';
+        '${loc.formatMediumDate(dueAt)} · '
+        '${loc.formatTimeOfDay(TimeOfDay.fromDateTime(dueAt))}';
   }
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus(); // Closes the keyboard.
 
+    final task = widget.task;
+    if (task == null) {
+      await _create();
+    } else {
+      await _saveChanges(task);
+    }
+  }
+
+  Future<void> _saveChanges(Task task) async {
+    final updated = await ref
+        .read(taskEditControllerProvider.notifier)
+        .save(
+          taskId: task.id,
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          priority: _priority,
+          locationName: _locationController.text.trim(),
+          // Sent only when changed: a new deadline restarts its reminders,
+          // and the API rejects an assignee who is no longer active.
+          dueAt: _dueAt == task.dueAt ? null : _dueAt,
+          assigneeId: _assigneeId == task.assigneeId ? null : _assigneeId,
+        );
+    // On failure the form stays open and shows the error.
+    if (updated == null || !mounted) return;
+    context.pop(updated); // Hands the new version to the details page.
+  }
+
+  Future<void> _create() async {
     final saved = await ref
         .read(taskCreationControllerProvider.notifier)
         .submitTask(
@@ -87,15 +161,18 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEditing = widget.task != null;
     // Watching also keeps the autoDispose provider alive during the request.
-    final submitState = ref.watch(taskCreationControllerProvider);
+    final submitState = isEditing
+        ? ref.watch(taskEditControllerProvider)
+        : ref.watch(taskCreationControllerProvider);
     final isSending = submitState.isLoading;
 
     // Can't go back while the request is running.
     return PopScope(
       canPop: !isSending,
       child: Scaffold(
-        appBar: AppBar(title: const Text('New task')),
+        appBar: AppBar(title: Text(isEditing ? 'Edit task' : 'New task')),
         body: Form(
           key: _formKey,
           // Not a ListView: that drops fields scrolled off screen, and the
@@ -109,6 +186,8 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
           ),
         ),
         bottomNavigationBar: _SubmitBar(
+          label: isEditing ? 'Save changes' : 'Create task',
+          sendingLabel: isEditing ? 'Saving…' : 'Creating…',
           isSending: isSending,
           error: submitState.error,
           onSubmit: _submit,
@@ -167,6 +246,8 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
         validator: (_) {
           final dueAt = _dueAt;
           if (dueAt == null) return 'Choose a deadline';
+          // An overdue task may keep its old deadline.
+          if (dueAt == widget.task?.dueAt) return null;
           if (dueAt.isBefore(DateTime.now())) return 'Choose a later time';
           return null;
         },
@@ -178,6 +259,7 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
       ),
       const SizedBox(height: 16),
       _AssigneePicker(
+        task: widget.task,
         selectedId: _assigneeId,
         onChanged: (id) => setState(() => _assigneeId = id),
       ),
@@ -212,14 +294,22 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
 
 /// "Assign to": a menu of the active employees.
 class _AssigneePicker extends ConsumerWidget {
-  const _AssigneePicker({required this.selectedId, required this.onChanged});
+  const _AssigneePicker({
+    required this.task,
+    required this.selectedId,
+    required this.onChanged,
+  });
 
+  /// The task being edited, or null for a new one.
+  final Task? task;
   final String? selectedId;
   final ValueChanged<String?> onChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final employees = ref.watch(activeEmployeesProvider);
+    final people = employees.value ?? const <User>[];
+    final task = this.task;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -233,7 +323,15 @@ class _AssigneePicker extends ConsumerWidget {
             border: const OutlineInputBorder(),
           ),
           items: [
-            for (final person in employees.value ?? const [])
+            // The current assignee is always in the menu, even while the list
+            // loads or if they are no longer active. Without a matching item
+            // the dropdown would crash.
+            if (task != null && !people.any((p) => p.id == task.assigneeId))
+              DropdownMenuItem(
+                value: task.assigneeId,
+                child: Text(task.assigneeName),
+              ),
+            for (final person in people)
               DropdownMenuItem(value: person.id, child: Text(person.name)),
           ],
           onChanged: onChanged,
@@ -257,10 +355,17 @@ class _AssigneePicker extends ConsumerWidget {
 /// The button fixed to the bottom, with the server's error above it.
 class _SubmitBar extends StatelessWidget {
   const _SubmitBar({
+    required this.label,
+    required this.sendingLabel,
     required this.isSending,
     required this.error,
     required this.onSubmit,
   });
+
+  final String label;
+
+  /// The button's text while the request runs.
+  final String sendingLabel;
 
   final bool isSending;
   final Object? error;
@@ -299,7 +404,7 @@ class _SubmitBar extends StatelessWidget {
                 // A null onPressed disables the button.
                 onPressed: isSending ? null : onSubmit,
                 child: Text(
-                  isSending ? 'Creating…' : 'Create task',
+                  isSending ? sendingLabel : label,
                   style: const TextStyle(fontSize: 16),
                 ),
               ),

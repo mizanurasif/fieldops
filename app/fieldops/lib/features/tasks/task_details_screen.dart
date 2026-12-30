@@ -1,3 +1,4 @@
+import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/task_chips.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_activity.dart';
@@ -5,6 +6,7 @@ import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fieldops/features/tasks/presentation/task_activity_provider.dart';
 import 'package:fieldops/features/tasks/task_update_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Dummy photos until the API sends attachments.
@@ -18,19 +20,39 @@ class TaskDetailsScreen extends StatefulWidget {
   const TaskDetailsScreen({
     required this.taskId,
     required this.task,
+    this.canEdit = false,
     super.key,
   });
 
   final Task task;
   final String taskId;
 
+  /// Shows the edit button. Only the manager's route turns this on.
+  final bool canEdit;
+
   @override
   State<TaskDetailsScreen> createState() => _TaskDetailsScreenState();
 }
 
 class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
-  /// Starts as the task from the list; replaced after a status update.
+  /// Starts as the task from the list; replaced after an edit or a status
+  /// update.
   late Task task = widget.task;
+
+  Future<void> _edit() async {
+    // The form sends the updated task back when it closes, or null if the
+    // manager went back without saving.
+    final updated = await context.pushNamed<Task>(
+      RouteNames.managerEditTask,
+      pathParameters: {'id': task.id},
+      extra: task,
+    );
+    if (updated == null || !mounted) return;
+    setState(() => task = updated);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Task updated')));
+  }
 
   Future<void> _updateStatus() async {
     final updated = await showTaskUpdateDialog(context, task);
@@ -51,7 +73,17 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
 
     return Scaffold(
       backgroundColor: colors.surface,
-      appBar: AppBar(title: const Text('Task')),
+      appBar: AppBar(
+        title: const Text('Task'),
+        actions: [
+          if (widget.canEdit)
+            IconButton(
+              onPressed: _edit,
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Edit task',
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
         children: [

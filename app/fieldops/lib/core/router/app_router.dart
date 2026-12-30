@@ -7,6 +7,7 @@ import 'package:fieldops/features/auth/login_screen.dart';
 import 'package:fieldops/features/auth/register_screen.dart';
 import 'package:fieldops/features/deshboard/employee_home_screen.dart';
 import 'package:fieldops/features/deshboard/manager_deshboard_screen.dart';
+import 'package:fieldops/features/issues/domain/issue.dart';
 import 'package:fieldops/features/issues/issue_details_screen.dart';
 import 'package:fieldops/features/issues/issue_list_screen.dart';
 import 'package:fieldops/features/issues/report_issue_screen.dart';
@@ -139,6 +140,14 @@ final _routes = <RouteBase>[
                 path: ':id',
                 builder: (context, state) =>
                     IssueDetailsScreen(issueId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    name: RouteNames.employeeEditIssue,
+                    path: 'edit', // /employee/issues/:id/edit
+                    builder: (context, state) =>
+                        ReportIssueScreen(issue: state.extra! as Issue),
+                  ),
+                ],
               ),
             ],
           ),
@@ -187,8 +196,20 @@ final _routes = <RouteBase>[
                 builder: (context, state) {
                   final taskId = state.pathParameters['id']!;
                   final task = state.extra as Task;
-                  return TaskDetailsScreen(taskId: taskId, task: task);
+                  return TaskDetailsScreen(
+                    taskId: taskId,
+                    task: task,
+                    canEdit: true,
+                  );
                 },
+                routes: [
+                  GoRoute(
+                    name: RouteNames.managerEditTask,
+                    path: 'edit', // /manager/tasks/:id/edit
+                    builder: (context, state) =>
+                        TaskAddScreen(task: state.extra! as Task),
+                  ),
+                ],
               ),
             ],
           ),
@@ -205,6 +226,14 @@ final _routes = <RouteBase>[
                 path: ':id',
                 builder: (context, state) =>
                     IssueDetailsScreen(issueId: state.pathParameters['id']!),
+                routes: [
+                  GoRoute(
+                    name: RouteNames.managerEditIssue,
+                    path: 'edit', // /manager/issues/:id/edit
+                    builder: (context, state) =>
+                        ReportIssueScreen(issue: state.extra! as Issue),
+                  ),
+                ],
               ),
             ],
           ),

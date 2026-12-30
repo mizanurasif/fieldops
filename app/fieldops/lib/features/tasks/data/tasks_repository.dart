@@ -65,6 +65,36 @@ class TasksRepository {
     }
   }
 
+  /// Changes a task and returns the updated one. Managers only. An empty
+  /// [description] or [locationName] clears it. Leave out [dueAt] or
+  /// [assigneeId] to keep the current one.
+  Future<Task> updateTask(
+    String taskId, {
+    required String title,
+    required String description,
+    required Priority priority,
+    required String locationName,
+    DateTime? dueAt,
+    String? assigneeId,
+  }) async {
+    try {
+      final response = await _dio.patch<Map<String, dynamic>>(
+        '/tasks/$taskId',
+        data: {
+          'title': title,
+          'description': description.isEmpty ? null : description,
+          'priority': priority.json,
+          'locationName': locationName.isEmpty ? null : locationName,
+          if (dueAt != null) 'dueAt': dueAt.toUtc().toIso8601String(),
+          'assigneeId': ?assigneeId, // `?` leaves the key out when null.
+        },
+      );
+      return Task.fromJson(response.data!);
+    } on DioException catch (e) {
+      throw AppException.fromDio(e);
+    }
+  }
+
   /// Pending and in-progress tasks, soonest deadline first. The API sends
   /// employees only their own.
   Future<List<Task>> getOpenTasks() async {

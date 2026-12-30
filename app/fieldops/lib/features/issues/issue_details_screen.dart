@@ -1,4 +1,5 @@
 import 'package:fieldops/core/network/app_exception.dart';
+import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/coming_soon_box.dart';
 import 'package:fieldops/core/widgets/issue_chips.dart';
 import 'package:fieldops/features/auth/auth_controller.dart';
@@ -8,6 +9,7 @@ import 'package:fieldops/features/issues/domain/issue_status.dart';
 import 'package:fieldops/features/issues/presentation/issue_details_provider.dart';
 import 'package:fieldops/features/issues/presentation/issue_update_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One issue and what can be done with it. An issue moves through three
@@ -15,7 +17,7 @@ import 'package:material_ui/material_ui.dart';
 /// assign someone) → Resolved.
 ///
 /// Managers get both buttons, the assignee only Resolve, and everyone else
-/// just reads.
+/// just reads. Managers and the reporter can also edit the issue's details.
 class IssueDetailsScreen extends ConsumerWidget {
   const IssueDetailsScreen({required this.issueId, super.key});
 
@@ -31,11 +33,30 @@ class IssueDetailsScreen extends ConsumerWidget {
     final isManager = user?.isManager ?? false;
     final isAssignee =
         issue?.assigneeId != null && issue?.assigneeId == user?.id;
+    final isReporter = issue != null && issue.reportedById == user?.id;
     // Busy until the change is saved and the new data has arrived.
     final isBusy = update.isLoading || details.isLoading;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Issue')),
+      appBar: AppBar(
+        title: const Text('Issue'),
+        actions: [
+          if (issue != null && (isManager || isReporter))
+            IconButton(
+              onPressed: isBusy
+                  ? null
+                  : () => context.pushNamed(
+                      isManager
+                          ? RouteNames.managerEditIssue
+                          : RouteNames.employeeEditIssue,
+                      pathParameters: {'id': issue.id},
+                      extra: issue,
+                    ),
+              icon: const Icon(Icons.edit_outlined),
+              tooltip: 'Edit issue',
+            ),
+        ],
+      ),
       body: details.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, _) => Center(

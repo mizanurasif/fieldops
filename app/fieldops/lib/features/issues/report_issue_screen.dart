@@ -1,8 +1,10 @@
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/coming_soon_box.dart';
+import 'package:fieldops/features/issues/domain/issue.dart';
 import 'package:fieldops/features/issues/domain/issue_category.dart';
 import 'package:fieldops/features/issues/domain/issue_severity.dart';
+import 'package:fieldops/features/issues/presentation/issue_edit_controller.dart';
 import 'package:fieldops/features/issues/presentation/report_issue_controller.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/presentation/open_tasks_provider.dart';
@@ -10,9 +12,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The form an employee fills in to report a problem from the field.
+/// The form an employee fills in to report a problem from the field, or to
+/// edit [issue] when there is one (managers can edit too).
 class ReportIssueScreen extends ConsumerStatefulWidget {
-  const ReportIssueScreen({super.key});
+  const ReportIssueScreen({this.issue, super.key});
+
+  /// The issue to edit. Null means "report a new one".
+  final Issue? issue;
 
   @override
   ConsumerState<ReportIssueScreen> createState() => _ReportIssueScreenState();
@@ -28,6 +34,18 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
   Task? _task;
 
   @override
+  void initState() {
+    super.initState();
+    final issue = widget.issue;
+    if (issue == null) return;
+    // Editing: start with the issue's current values.
+    _titleController.text = issue.title;
+    _descriptionController.text = issue.description;
+    _category = issue.category;
+    _severity = issue.severity;
+  }
+
+  @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
@@ -38,6 +56,33 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus(); // Closes the keyboard.
 
+    final issue = widget.issue;
+    if (issue == null) {
+      await _report();
+    } else {
+      await _saveChanges(issue);
+    }
+  }
+
+  Future<void> _saveChanges(Issue issue) async {
+    final saved = await ref
+        .read(issueEditControllerProvider.notifier)
+        .save(
+          issueId: issue.id,
+          title: _titleController.text.trim(),
+          description: _descriptionController.text.trim(),
+          category: _category!, // The validators made sure these are chosen.
+          severity: _severity!,
+        );
+    // On failure the form stays open and shows the error.
+    if (!saved || !mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Issue updated')));
+    context.pop(); // The details page reloads the issue by itself.
+  }
+
+  Future<void> _report() async {
     final saved = await ref
         .read(reportIssueControllerProvider.notifier)
         .submit(
@@ -56,14 +101,17 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final submitState = ref.watch(reportIssueControllerProvider);
+    final isEditing = widget.issue != null;
+    final submitState = isEditing
+        ? ref.watch(issueEditControllerProvider)
+        : ref.watch(reportIssueControllerProvider);
     final isSending = submitState.isLoading;
 
     // Can't go back while the request is running.
     return PopScope(
       canPop: !isSending,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Report issue')),
+        appBar: AppBar(title: Text(isEditing ? 'Edit issue' : 'Report issue')),
         body: Form(
           key: _formKey,
           // Not a ListView: that drops fields scrolled off screen, and the
@@ -77,6 +125,8 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
           ),
         ),
         bottomNavigationBar: _SubmitBar(
+          label: isEditing ? 'Save changes' : 'Submit issue',
+          sendingLabel: isEditing ? 'Saving…' : 'Sending…',
           isSending: isSending,
           error: submitState.error,
           onSubmit: _submit,
@@ -107,6 +157,7 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
         children: [
           Expanded(
             child: DropdownButtonFormField<IssueCategory>(
+              initialValue: _category,
               isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Category',
@@ -127,6 +178,7 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: DropdownButtonFormField<IssueSeverity>(
+              initialValue: _severity,
               isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Severity',
@@ -177,12 +229,16 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
         text: 'Location · coming soon',
         height: 72,
       ),
-      const SizedBox(height: 16),
-      _TaskPicker(
-        selected: _task,
-        enabled: !isSending,
-        onChanged: (task) => setState(() => _task = task),
-      ),
+      // Only for new issues. Editing keeps the link as it is: the API accepts
+      // only the reporter's own tasks, and a manager's list has everyone's.
+      if (widget.issue == null) ...[
+        const SizedBox(height: 16),
+        _TaskPicker(
+          selected: _task,
+          enabled: !isSending,
+          onChanged: (task) => setState(() => _task = task),
+        ),
+      ],
     ];
   }
 }
@@ -275,10 +331,17 @@ class _TaskPicker extends ConsumerWidget {
 /// The button fixed to the bottom, with the server's error above it.
 class _SubmitBar extends StatelessWidget {
   const _SubmitBar({
+    required this.label,
+    required this.sendingLabel,
     required this.isSending,
     required this.error,
     required this.onSubmit,
   });
+
+  final String label;
+
+  /// The button's text while the request runs.
+  final String sendingLabel;
 
   final bool isSending;
   final Object? error;
@@ -314,7 +377,7 @@ class _SubmitBar extends StatelessWidget {
             child: FilledButton(
               onPressed: isSending ? null : onSubmit,
               child: Text(
-                isSending ? 'Sending…' : 'Submit issue',
+                isSending ? sendingLabel : label,
                 style: const TextStyle(fontSize: 16),
               ),
             ),
