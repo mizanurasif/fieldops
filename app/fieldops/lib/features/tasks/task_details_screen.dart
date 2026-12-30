@@ -4,6 +4,7 @@ import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_activity.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fieldops/features/tasks/presentation/task_activity_provider.dart';
+import 'package:fieldops/features/tasks/task_cancel_dialog.dart';
 import 'package:fieldops/features/tasks/task_update_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,23 +21,24 @@ class TaskDetailsScreen extends StatefulWidget {
   const TaskDetailsScreen({
     required this.taskId,
     required this.task,
-    this.canEdit = false,
+    this.isManager = false,
     super.key,
   });
 
   final Task task;
   final String taskId;
 
-  /// Shows the edit button. Only the manager's route turns this on.
-  final bool canEdit;
+  /// Managers can edit and cancel the task; employees can update its status.
+  /// Only the manager's route turns this on.
+  final bool isManager;
 
   @override
   State<TaskDetailsScreen> createState() => _TaskDetailsScreenState();
 }
 
 class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
-  /// Starts as the task from the list; replaced after an edit or a status
-  /// update.
+  /// Starts as the task from the list; replaced after an edit, a status
+  /// update or a cancel.
   late Task task = widget.task;
 
   Future<void> _edit() async {
@@ -63,11 +65,21 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
     ).showSnackBar(const SnackBar(content: Text('Status updated')));
   }
 
+  Future<void> _cancel() async {
+    final cancelled = await showTaskCancelDialog(context, task);
+    if (cancelled == null || !mounted) return;
+    setState(() => task = cancelled);
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Task cancelled')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    // The API doesn't allow changing a completed or cancelled task.
-    final canUpdate =
+    // A completed or cancelled task is finished: its status can't change, and
+    // there is nothing left to cancel.
+    final isActive =
         task.status == TaskStatus.pending ||
         task.status == TaskStatus.inProgress;
 
@@ -76,7 +88,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
       appBar: AppBar(
         title: const Text('Task'),
         actions: [
-          if (widget.canEdit)
+          if (widget.isManager)
             IconButton(
               onPressed: _edit,
               icon: const Icon(Icons.edit_outlined),
@@ -138,13 +150,24 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           ),
           child: SizedBox(
             height: 52,
-            child: FilledButton(
-              onPressed: canUpdate ? _updateStatus : null,
-              child: const Text(
-                'Update status',
-                style: TextStyle(fontSize: 16),
-              ),
-            ),
+            child: widget.isManager
+                ? OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.error,
+                    ),
+                    onPressed: isActive ? _cancel : null,
+                    child: const Text(
+                      'Cancel task',
+                      style: TextStyle(fontSize: 16),
+                    ),
+                  )
+                : FilledButton(
+                    onPressed: isActive ? _updateStatus : null,
+                    child: const Text(
+                      'Update status',
+                      style: TextStyle(fontSize: 16),
+                    ),
+                  ),
           ),
         ),
       ),

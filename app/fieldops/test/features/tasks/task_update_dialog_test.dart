@@ -63,6 +63,9 @@ class _FakeTasksRepository implements TasksRepository {
   }) async => _task(TaskStatus.pending);
 
   @override
+  Future<Task> cancelTask(String taskId) async => _task(TaskStatus.cancelled);
+
+  @override
   Future<List<Task>> getOpenTasks() async => [];
 
   @override

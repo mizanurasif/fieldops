@@ -95,6 +95,19 @@ class TasksRepository {
     }
   }
 
+  /// Cancels a task and returns it. Managers only. The API keeps the task and
+  /// its history: DELETE only sets the status to cancelled.
+  Future<Task> cancelTask(String taskId) async {
+    try {
+      final response = await _dio.delete<Map<String, dynamic>>(
+        '/tasks/$taskId',
+      );
+      return Task.fromJson(response.data!);
+    } on DioException catch (e) {
+      throw AppException.fromDio(e);
+    }
+  }
+
   /// Pending and in-progress tasks, soonest deadline first. The API sends
   /// employees only their own.
   Future<List<Task>> getOpenTasks() async {

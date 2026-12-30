@@ -199,7 +199,7 @@ final _routes = <RouteBase>[
                   return TaskDetailsScreen(
                     taskId: taskId,
                     task: task,
-                    canEdit: true,
+                    isManager: true,
                   );
                 },
                 routes: [
