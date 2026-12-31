@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/coming_soon_box.dart';
+import 'package:fieldops/features/attachments/widgets/photo_picker_field.dart';
 import 'package:fieldops/features/auth/domain/user.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
@@ -36,6 +39,7 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
   Priority _priority = Priority.medium; // Same default as the API.
   DateTime? _dueAt;
   String? _assigneeId;
+  List<Uint8List> _photos = [];
 
   @override
   void initState() {
@@ -140,7 +144,7 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
   }
 
   Future<void> _create() async {
-    final saved = await ref
+    final failedPhotos = await ref
         .read(taskCreationControllerProvider.notifier)
         .submitTask(
           title: _titleController.text.trim(),
@@ -150,12 +154,20 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
           // The validators above made sure these two are filled in.
           dueAt: _dueAt!,
           assigneeId: _assigneeId!,
+          photos: _photos,
         );
     // On failure the form stays open and shows the error.
-    if (!saved || !mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Task created')));
+    if (failedPhotos == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failedPhotos == 0
+              ? 'Task created'
+              : 'Task created, but $failedPhotos of ${_photos.length} '
+                    "photos couldn't be uploaded",
+        ),
+      ),
+    );
     context.goNamed(RouteNames.managerTasks);
   }
 
@@ -181,7 +193,7 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: _buildFields(),
+              children: _buildFields(isSending),
             ),
           ),
         ),
@@ -196,7 +208,7 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
     );
   }
 
-  List<Widget> _buildFields() {
+  List<Widget> _buildFields(bool isSending) {
     return [
       TextFormField(
         controller: _titleController,
@@ -281,13 +293,15 @@ class _TaskAddScreenState extends ConsumerState<TaskAddScreen> {
         text: 'Map · coming soon',
         height: 140,
       ),
-      const SizedBox(height: 12),
-      // TODO(tasks): pick photos with image_picker.
-      const ComingSoonBox(
-        icon: Icons.add_a_photo_outlined,
-        text: 'Photos · coming soon',
-        height: 72,
-      ),
+      // Only for new tasks, for now.
+      if (widget.task == null) ...[
+        const SizedBox(height: 12),
+        PhotoPickerField(
+          photos: _photos,
+          enabled: !isSending,
+          onChanged: (photos) => setState(() => _photos = photos),
+        ),
+      ],
     ];
   }
 }

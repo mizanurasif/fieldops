@@ -1,7 +1,8 @@
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
-import 'package:fieldops/core/widgets/coming_soon_box.dart';
 import 'package:fieldops/core/widgets/issue_chips.dart';
+import 'package:fieldops/features/attachments/presentation/attachment_providers.dart';
+import 'package:fieldops/features/attachments/widgets/photo_gallery.dart';
 import 'package:fieldops/features/auth/auth_controller.dart';
 import 'package:fieldops/features/issues/assign_issue_sheet.dart';
 import 'package:fieldops/features/issues/domain/issue.dart';
@@ -99,7 +100,7 @@ String _messageFor(Object error) => error is AppException
     ? error.message
     : 'Something went wrong. Please try again.';
 
-class _IssueBody extends StatelessWidget {
+class _IssueBody extends ConsumerWidget {
   const _IssueBody({required this.issue, required this.onAssign});
 
   final Issue issue;
@@ -108,7 +109,7 @@ class _IssueBody extends StatelessWidget {
   final VoidCallback? onAssign;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = Theme.of(context).colorScheme;
     final onAssign = this.onAssign;
 
@@ -187,11 +188,14 @@ class _IssueBody extends StatelessWidget {
           style: TextStyle(height: 1.5, color: colors.onSurfaceVariant),
         ),
         const SizedBox(height: 16),
-        // TODO(issues): show the photos once the API has attachments.
-        const ComingSoonBox(
-          icon: Icons.photo_library_outlined,
-          text: 'Photos · coming soon',
-          height: 72,
+        const Text(
+          'Photos',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        ),
+        const SizedBox(height: 8),
+        PhotoGallery(
+          photos: ref.watch(issuePhotosProvider(issue.id)),
+          onRetry: () => ref.invalidate(issuePhotosProvider(issue.id)),
         ),
       ],
     );

@@ -102,6 +102,9 @@ DATABASE_URL=postgresql://fieldops:change-me@localhost:5432/fieldops
 
 # At least 32 characters
 JWT_SECRET=
+
+# Where uploaded photos are saved. Use / in the path, also on Windows.
+UPLOAD_DIR=C:/path/to/FieldOps/uploads
 ```
 
 `DATABASE_URL` must use the same user, password, port and database name as the `DB_` values. Generate a `JWT_SECRET` with:

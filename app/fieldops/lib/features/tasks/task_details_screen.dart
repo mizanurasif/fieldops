@@ -1,5 +1,6 @@
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/task_chips.dart';
+import 'package:fieldops/features/attachments/widgets/task_photos.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_activity.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
@@ -9,13 +10,6 @@ import 'package:fieldops/features/tasks/task_update_dialog.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-
-/// Dummy photos until the API sends attachments.
-const _dummyPhotos = [
-  'https://picsum.photos/id/1067/300/300',
-  'https://picsum.photos/id/1076/300/300',
-  'https://picsum.photos/id/1080/300/300',
-];
 
 class TaskDetailsScreen extends StatefulWidget {
   const TaskDetailsScreen({
@@ -57,12 +51,20 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
   }
 
   Future<void> _updateStatus() async {
-    final updated = await showTaskUpdateDialog(context, task);
-    if (updated == null || !mounted) return;
-    setState(() => task = updated);
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Status updated')));
+    final result = await showTaskUpdateDialog(context, task);
+    if (result == null || !mounted) return;
+    setState(() => task = result.task);
+    final failedPhotos = result.failedPhotos;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failedPhotos == 0
+              ? 'Status updated'
+              : "Status updated, but $failedPhotos photo(s) couldn't be "
+                    'uploaded',
+        ),
+      ),
+    );
   }
 
   Future<void> _cancel() async {
@@ -134,7 +136,7 @@ class _TaskDetailsScreenState extends State<TaskDetailsScreen> {
           ],
           const SizedBox(height: 16),
           const _SectionTitle('Photos'),
-          const _PhotoRow(urls: _dummyPhotos),
+          TaskPhotos(taskId: widget.taskId),
           const SizedBox(height: 16),
           const _SectionTitle('Activity'),
           _ActivitySection(taskId: widget.taskId),
@@ -279,40 +281,6 @@ class _FactRow extends StatelessWidget {
             ),
             ?trailing,
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Square photo thumbnails loaded from the internet.
-class _PhotoRow extends StatelessWidget {
-  const _PhotoRow({required this.urls});
-  final List<String> urls;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 84,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: urls.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) => ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: Image.network(
-            urls[i],
-            width: 84,
-            height: 84,
-            fit: BoxFit.cover,
-            // Shown if there's no internet or the link is broken.
-            errorBuilder: (_, _, _) => Container(
-              width: 84,
-              height: 84,
-              color: const Color(0xFFDCE6F2),
-              child: const Icon(Icons.image_outlined),
-            ),
-          ),
         ),
       ),
     );

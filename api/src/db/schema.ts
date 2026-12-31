@@ -6,12 +6,13 @@
  * database.ts and drizzle.config.ts) stores them as snake_case in Postgres,
  * e.g. `passwordHash` → `password_hash`.
  *
- * Still to add: device_tokens, attachments, notifications.
+ * Still to add: device_tokens, notifications.
  */
 import {
   boolean,
   doublePrecision,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -163,4 +164,24 @@ export const issues = pgTable(
     index().on(t.reportedById, t.status),
     index().on(t.assigneeId, t.status),
   ],
+);
+
+/** One uploaded photo. The file itself is on disk, at `imagePath`. */
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: id(),
+    /** Server-only. The full path of the file, inside UPLOAD_DIR. */
+    imagePath: text().notNull(),
+    mimeType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    /** Exactly one of taskId and issueId is set. */
+    taskId: uuid().references(() => tasks.id, { onDelete: 'cascade' }),
+    issueId: uuid().references(() => issues.id, { onDelete: 'cascade' }),
+    uploadedById: uuid()
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.taskId), index().on(t.issueId)],
 );

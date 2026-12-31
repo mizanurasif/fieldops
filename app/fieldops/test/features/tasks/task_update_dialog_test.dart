@@ -1,6 +1,7 @@
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/network/paginated.dart';
 import 'package:fieldops/core/widgets/task_chips.dart';
+import 'package:fieldops/features/attachments/presentation/attachment_providers.dart';
 import 'package:fieldops/features/tasks/data/tasks_repository.dart';
 import 'package:fieldops/features/tasks/domain/priority.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
@@ -104,7 +105,10 @@ void main() {
   Future<void> pumpDetails(WidgetTester tester, TaskStatus status) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [tasksRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          tasksRepositoryProvider.overrideWithValue(repository),
+          taskPhotosProvider.overrideWith((ref, taskId) => const []),
+        ],
         child: MaterialApp(
           home: TaskDetailsScreen(taskId: 'task-1', task: _task(status)),
         ),

@@ -15,5 +15,8 @@ desktop.ini
 .env.*
 !.env.example
 
+# Photos uploaded to the API. The leading / keeps api/src/uploads in Git.
+/uploads/
+
 # Claude Code local settings (per-machine)
 .claude/settings.local.json

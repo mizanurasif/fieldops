@@ -9,6 +9,7 @@ import { TasksModule } from './tasks/tasks.module.js';
 import { IssuesModule } from './issues/issues.module.js';
 import { UsersModule } from './users/users.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
+import { UploadsModule } from './uploads/uploads.module.js';
 import { DrizzleModule } from '@nestjs/drizzle';
 import { drizzleOptions } from './db/database.js';
 
@@ -32,6 +33,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     IssuesModule,
     UsersModule,
     DashboardModule,
+    UploadsModule,
   ],
   controllers: [AppController],
   providers: [

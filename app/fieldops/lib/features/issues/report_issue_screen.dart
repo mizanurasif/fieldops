@@ -1,6 +1,9 @@
+import 'dart:typed_data';
+
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/router/route_names.dart';
 import 'package:fieldops/core/widgets/coming_soon_box.dart';
+import 'package:fieldops/features/attachments/widgets/photo_picker_field.dart';
 import 'package:fieldops/features/issues/domain/issue.dart';
 import 'package:fieldops/features/issues/domain/issue_category.dart';
 import 'package:fieldops/features/issues/domain/issue_severity.dart';
@@ -32,6 +35,7 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
   IssueCategory? _category;
   IssueSeverity? _severity;
   Task? _task;
+  List<Uint8List> _photos = [];
 
   @override
   void initState() {
@@ -83,7 +87,7 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
   }
 
   Future<void> _report() async {
-    final saved = await ref
+    final failedPhotos = await ref
         .read(reportIssueControllerProvider.notifier)
         .submit(
           title: _titleController.text.trim(),
@@ -91,11 +95,20 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
           category: _category!, // The validators made sure these are chosen.
           severity: _severity!,
           taskId: _task?.id,
+          photos: _photos,
         );
     // On failure the form stays open and shows the error.
-    if (!saved || !mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Issue reported')));
+    if (failedPhotos == null || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          failedPhotos == 0
+              ? 'Issue reported'
+              : 'Issue reported, but $failedPhotos of ${_photos.length} '
+                    "photos couldn't be uploaded",
+        ),
+      ),
+    );
     context.goNamed(RouteNames.employeeIssues);
   }
 
@@ -216,13 +229,15 @@ class _ReportIssueScreenState extends ConsumerState<ReportIssueScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      // TODO(issues): pick up to 3 photos with image_picker.
-      const ComingSoonBox(
-        icon: Icons.add_a_photo_outlined,
-        text: 'Photos · coming soon',
-        height: 72,
-      ),
-      const SizedBox(height: 12),
+      // Only for new issues, for now.
+      if (widget.issue == null) ...[
+        PhotoPickerField(
+          photos: _photos,
+          enabled: !isSending,
+          onChanged: (photos) => setState(() => _photos = photos),
+        ),
+        const SizedBox(height: 12),
+      ],
       // TODO(issues): fill in GPS and address with geolocator and geocoding.
       const ComingSoonBox(
         icon: Icons.location_on_outlined,

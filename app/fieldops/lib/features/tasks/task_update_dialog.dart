@@ -1,5 +1,8 @@
+import 'dart:typed_data';
+
 import 'package:fieldops/core/network/app_exception.dart';
 import 'package:fieldops/core/widgets/coming_soon_box.dart';
+import 'package:fieldops/features/attachments/widgets/photo_picker_field.dart';
 import 'package:fieldops/features/tasks/domain/task.dart';
 import 'package:fieldops/features/tasks/domain/task_status.dart';
 import 'package:fieldops/features/tasks/presentation/task_status_controller.dart';
@@ -8,8 +11,11 @@ import 'package:material_ui/material_ui.dart';
 
 /// Slides the "Update status" dialog up from the bottom. Gives back the
 /// updated task after a save, or null if the user closed it.
-Future<Task?> showTaskUpdateDialog(BuildContext context, Task task) {
-  return showGeneralDialog<Task>(
+Future<TaskUpdateResult?> showTaskUpdateDialog(
+  BuildContext context,
+  Task task,
+) {
+  return showGeneralDialog<TaskUpdateResult>(
     context: context,
     barrierDismissible: true, // Tap outside to close
     barrierLabel: 'Dismiss',
@@ -48,6 +54,7 @@ class _TaskUpdateDialogState extends ConsumerState<_TaskUpdateDialog> {
 
   final _noteController = TextEditingController();
   late TaskStatus _selected = widget.task.status;
+  List<Uint8List> _photos = [];
 
   @override
   void dispose() {
@@ -56,15 +63,16 @@ class _TaskUpdateDialogState extends ConsumerState<_TaskUpdateDialog> {
   }
 
   Future<void> _save() async {
-    final updated = await ref
+    final result = await ref
         .read(taskStatusControllerProvider.notifier)
         .save(
           taskId: widget.task.id,
           status: _selected,
           note: _noteController.text.trim(),
+          photos: _photos,
         );
     // On failure the dialog stays open and shows the error.
-    if (updated != null && mounted) Navigator.of(context).pop(updated);
+    if (result != null && mounted) Navigator.of(context).pop(result);
   }
 
   @override
@@ -127,11 +135,10 @@ class _TaskUpdateDialogState extends ConsumerState<_TaskUpdateDialog> {
                 ),
               ),
               const SizedBox(height: 8),
-              // TODO(tasks): pick a photo with image_picker.
-              const ComingSoonBox(
-                icon: Icons.add_a_photo_outlined,
-                text: 'Photo · coming soon',
-                height: 72,
+              PhotoPickerField(
+                photos: _photos,
+                enabled: !isSaving,
+                onChanged: (photos) => setState(() => _photos = photos),
               ),
               const SizedBox(height: 12),
               // TODO(tasks): show the GPS position with flutter_map.

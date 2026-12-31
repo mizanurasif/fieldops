@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:fieldops/features/attachments/data/attachments_repository.dart';
 import 'package:fieldops/features/issues/data/issues_repository.dart';
 import 'package:fieldops/features/issues/domain/issue_category.dart';
 import 'package:fieldops/features/issues/domain/issue_severity.dart';
@@ -12,17 +14,19 @@ class ReportIssueController extends AsyncNotifier<void> {
   @override
   FutureOr<void> build() {}
 
-  /// Returns true when the issue was saved.
-  Future<bool> submit({
+  /// Returns null when the issue wasn't saved. Otherwise it returns how many
+  /// photos failed to upload: 0 means everything worked.
+  Future<int?> submit({
     required String title,
     required String description,
     required IssueCategory category,
     required IssueSeverity severity,
     String? taskId,
+    List<Uint8List> photos = const [],
   }) async {
     state = const AsyncLoading();
     try {
-      await ref
+      final issue = await ref
           .read(issuesRepositoryProvider)
           .createIssue(
             title: title,
@@ -31,15 +35,19 @@ class ReportIssueController extends AsyncNotifier<void> {
             severity: severity,
             taskId: taskId,
           );
-      if (!ref.mounted) return true;
+      if (!ref.mounted) return photos.length;
+      final failedPhotos = await ref
+          .read(attachmentsRepositoryProvider)
+          .uploadIssuePhotos(issue.id, photos);
+      if (!ref.mounted) return failedPhotos;
 
       // The lists are missing the new issue, so make them ask the server again.
       ref.invalidate(issuesProvider);
       state = const AsyncData(null);
-      return true;
+      return failedPhotos;
     } catch (e, stackTrace) {
       if (ref.mounted) state = AsyncError(e, stackTrace);
-      return false;
+      return null;
     }
   }
 }
